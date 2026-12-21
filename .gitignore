@@ -1,0 +1,11 @@
+/release/
+/test-profile/
+/test-*.png
+/checks.txt
+/failure.txt
+*.msi
+*.exe
+*.log
+*.cab
+*.pdb
+.vs/
