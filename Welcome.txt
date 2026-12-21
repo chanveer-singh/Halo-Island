@@ -1,4 +1,7 @@
-HALO ISLAND   |   Windows desktop edition 1.3.1
+﻿HALO ISLAND   |   Windows desktop edition 1.4.0
+
+Open Devices to see paired Bluetooth accessories. Use Settings > Updates
+to manage automatic GitHub updates. Halo restarts when an update installs.
 
 Right-click the notch and choose Screen saver to preview the flip clock
 or set a delay from 1 to 120 minutes. The default is 15 minutes without

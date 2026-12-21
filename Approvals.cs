@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Diagnostics;
 using System.Windows;
@@ -139,21 +139,22 @@ partial class Island {
   var prompt=new TextBlock{Text="Allow the test agent to read sample.txt?"};
   var yes=new Button{Content="Allow once"};int presses=0;yes.Click+=delegate{presses++;};
   panel.Children.Add(prompt);panel.Children.Add(yes);int declines=0;var reject=new Button{Content="Deny"};reject.Click+=delegate{declines++;};panel.Children.Add(reject);panel.Children.Add(new Button{Content="Allow for this session"});
-  var fixture=new Window{Title="Halo local control check",Content=panel,Width=320,Height=160,ShowActivated=false,ShowInTaskbar=false,Opacity=.01};
+  var fixture=new Window{Title="Halo local control check",Content=panel,WindowStartupLocation=WindowStartupLocation.CenterScreen,Width=360,Height=210,ShowActivated=false,ShowInTaskbar=false,Opacity=.01};
   fixture.Show();fixture.UpdateLayout();
   try{
    var hwnd=new System.Windows.Interop.WindowInteropHelper(fixture).Handle;
    var proc=Process.GetCurrentProcess();
    Func<Prompt> read=()=>FindPrompt(hwnd,proc.ProcessName,proc.Id);
+   await Task.Delay(350);
    var first=await Task.Run(read);
-   if(first==null)return false;
+   if(first==null)throw new Exception("Approval fixture failed at initial read");
    prompt.Text="Allow the test agent to read changed.txt?";fixture.UpdateLayout();
-   if(await Task.Run(()=>InvokeChecked(first,()=>true)))return false;
+   if(await Task.Run(()=>InvokeChecked(first,()=>true)))throw new Exception("Approval fixture failed at changed text");
    var second=await Task.Run(read);
-   if(second==null||!await Task.Run(()=>InvokeChecked(second,()=>true)))return false;
-   if(second.NegativeLabel!="Deny"||!await Task.Run(()=>InvokeChecked(second,()=>true,true)))return false;
-   await Task.Delay(150);yes.Content="Allow for this session";fixture.UpdateLayout();
-   if(await Task.Run(read)!=null||presses!=1||declines!=1)return false;
+   if(second==null||!await Task.Run(()=>InvokeChecked(second,()=>true)))throw new Exception("Approval fixture failed at once action");
+   if(second.NegativeLabel!="Deny"||!await Task.Run(()=>InvokeChecked(second,()=>true,true)))throw new Exception("Approval fixture failed at deny action");
+   await Task.Delay(450);yes.Content="Allow for this session";fixture.UpdateLayout();
+   if(await Task.Run(read)!=null||presses!=1||declines!=1)throw new Exception("Approval fixture failed at action counts");
    pending=second;approvalApp="Sample agent";approvalWindow=hwnd;
    return true;
   }finally{fixture.Close();}

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Linq;
@@ -22,6 +22,7 @@ using Forms=System.Windows.Forms;
 using Session=Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
 using Path=System.IO.Path;
 class Settings {
+ public bool AutoUpdate=true,BluetoothPopups=true;
  public bool ScreenSaver=true;
  public int AwayMinutes=15;
  public string WeatherCity="";
@@ -197,10 +198,10 @@ partial class Island:Window {
  shell.Child=body;targetW= Math.Min(area.Width,name=="idle"?s.Width:name=="player"?330:name=="main"?786:name=="alert"?430:490);
  targetH=name=="idle"?56:name=="player"?488:name=="main"?136:name=="alert"?80:name=="settings"?548:name=="alerts"?480:name=="review"?398:350;
  if(name=="Screen saver"||name=="Appearance")targetH=510;
- if(name=="settings")targetH=586;
+ if(name=="settings")targetH=626; if(name=="Bluetooth")targetH=408; if(name=="device"){targetH=84;targetW=390;}
  if(name=="saver"){BuildSaver();}
  else if(name=="idle"){Compact();
- }else if(name=="alert"){
+ }else if(name=="device"){body.Children.Add(AccessoryRow(connectedNotice));}else if(name=="alert"){
  var p=new StackPanel{Width=382};p.Children.Add(T(source,12,true,accent));p.Children.Add(T(message,15,true));body.Children.Add(p);
  }else if(name=="main") MainPanel();else if(name=="player")Player();else Utility();
  Update();Place();
@@ -209,7 +210,7 @@ partial class Island:Window {
  var top=Row();body.Children.Add(top);
  top.Children.Add(Click("Now",()=>Cycle(),56,"Switch media session",true));
  top.Children.Add(Click("Agents",()=>Open("agents"),70));var alertsButton=Click("Alerts",()=>Open("alerts"),58);unread=(TextBlock)alertsButton.Child;top.Children.Add(alertsButton);
- top.Children.Add(Click("Equalizer",()=>Open("equalizer"),94));top.Children.Add(Click(approvalWindow!=IntPtr.Zero?"Review request":"Approvals",()=>Open("review"),130,"Review a pending request",approvalWindow!=IntPtr.Zero));top.Children.Add(Click("Player",()=>Open("player"),74));Gap(top,76);top.Children.Add(Click(held?"Unpin":"Pin",()=>{held=!held;ShowPage("main");},60,"Keep expanded",held));
+ top.Children.Add(Click("Equalizer",()=>Open("equalizer"),94));top.Children.Add(Click(approvalWindow!=IntPtr.Zero?"Review request":"Approvals",()=>Open("review"),130,"Review a pending request",approvalWindow!=IntPtr.Zero));top.Children.Add(Click("Player",()=>Open("player"),74));top.Children.Add(Click("Devices",()=>Open("Bluetooth"),76));top.Children.Add(Click(held?"Unpin":"Pin",()=>{held=!held;ShowPage("main");},60,"Keep expanded",held));
  top.Children.Add(Click("\uE713",()=>Open("settings"),36,"Settings"));
  top.Children.Add(Click("\uE70D",Collapse,34,"Collapse"));
  var row=Row();body.Children.Add(row);
@@ -238,7 +239,7 @@ partial class Island:Window {
  avatar.MouseLeftButtonDown+=(o,e)=>{e.Handled=true;Open("agents");};avatar.Cursor=Cursors.Hand;avatar.ToolTip="Hermes · agents";row.Children.Add(avatar);
  if(area.Width<786){shell.Child=null;shell.Child=new Viewbox{Child=body,Width=area.Width-18};}
  }
- void Open(string name){held=true;ShowPage(name);}
+ void Open(string name){held=true;ShowPage(name);if(name=="Bluetooth")ScanDevices();}
  void Collapse(){held=false;Save();until=DateTime.MinValue;inside=DateTime.MaxValue;ShowPage("idle");}
  void Save(){if(testing)return;try{Directory.CreateDirectory(home);File.WriteAllText(file,json.Serialize(s));}catch(Exception ex){Error("Save",ex);}}
  void Refresh(){Save();ShowPage(page);}
@@ -248,7 +249,7 @@ partial class Island:Window {
  var head=Row();body.Children.Add(head);head.Children.Add(Click("\uE72B",()=>{if(page=="Appearance"){Save();Open("Screen saver");return;}if(page=="Screen saver"){Save();Open("settings");return;}held=false;ShowPage("main");},36,"Back"));
  var h=T("  "+char.ToUpper(page[0])+page.Substring(1),18,true);h.Width=350;head.Children.Add(h);head.Children.Add(Click("\uE711",Collapse));
  var p=new StackPanel{Width=426,Margin=new Thickness(0,10,0,0)};body.Children.Add(p);
- if(page=="Appearance"){SkyOptions(p);}else if(page=="Screen saver"){SaverOptions(p);}else if(page=="review"){ReviewPanel(p);}else if(page=="equalizer"){Equalizer(p);
+ if(page=="Bluetooth"){BluetoothPanel(p);}else if(page=="Updates"){UpdatesPanel(p);}else if(page=="Appearance"){SkyOptions(p);}else if(page=="Screen saver"){SaverOptions(p);}else if(page=="review"){ReviewPanel(p);}else if(page=="equalizer"){Equalizer(p);
  }else if(page=="settings"){
  var themes=Row();p.Children.Add(themes);foreach(var theme in new[]{"Device","Dark","Light"})themes.Children.Add(Click(theme,()=>{s.Theme=theme;Refresh();},108,"",theme==s.Theme));
  themes.Children.Add(Click("Screen saver",()=>{Save();Open("Screen saver");},102,"Flip clock and inactivity timer",true));
@@ -266,7 +267,7 @@ partial class Island:Window {
  Option("Agent detection",s.Agents,()=>{s.Agents=!s.Agents;approvalWindow=IntPtr.Zero;active.Clear();jobs.Clear();agentLine="";});
  Option("Notification banners",s.Alerts,()=>{s.Alerts=!s.Alerts;agentNotice=agentMessage=message="";recent.Clear();seen=null;approvalWindow=IntPtr.Zero;if(s.Alerts)Connect();else listener=null;});
  Option("Hide non-agent notification text",s.Private,()=>{s.Private=!s.Private;message="";recent.Clear();});
- var bottom=Row();body.Children.Add(bottom);bottom.Children.Add(Click("Agents",()=>Open("agents"),88));bottom.Children.Add(Click("Diagnostics",()=>Open("diagnostics"),125));bottom.Children.Add(Click("Alerts",()=>Open("alerts"),90));bottom.Children.Add(Click("Exit island",Close,108));
+ var extra=Row();body.Children.Add(extra);extra.Children.Add(Click("Bluetooth",()=>Open("Bluetooth"),205));extra.Children.Add(Click("Updates",()=>Open("Updates"),205));var bottom=Row();body.Children.Add(bottom);bottom.Children.Add(Click("Agents",()=>Open("agents"),88));bottom.Children.Add(Click("Diagnostics",()=>Open("diagnostics"),125));bottom.Children.Add(Click("Alerts",()=>Open("alerts"),90));bottom.Children.Add(Click("Exit island",Close,108));
  body.Children.Add(T("Drag a blank area to move  ·  Drag the resting edges to resize",12,false,dim));
  }else if(page=="agents"){
  var petRow=Row();p.Children.Add(petRow);agentIcon=Pic(pet,42);petRow.Children.Add(agentIcon);Gap(petRow,10);petRow.Children.Add(T(hotkey?"Ctrl + Alt + H  ·  Cycle agents":s.Shortcut?"Shortcut unavailable":"Agent help",13,true,accent));
@@ -463,7 +464,7 @@ partial class Island:Window {
   finally{openingAgent=false;}
   if(label!=null)label.Text="Could not bring "+name+" forward. Try its taskbar icon.";
  }
- void Notify(string app,string bodyText){if(!s.Alerts||locked)return;source=Clean(app);
+ void Notify(string app,string bodyText){if(!s.Alerts||locked)return;if(page=="device")Collapse();source=Clean(app);
  var name=AgentName(source);
  message=name!=""?(s.AgentPreviews?Clean(bodyText):"Agent update · Click to review"):(s.Private?"New notification":Clean(bodyText));
  if(name!=""){
@@ -515,7 +516,7 @@ partial class Island:Window {
  void MouseDownIsland(object sender,MouseButtonEventArgs e){
  if(page=="saver"){e.Handled=true;Wake();return;}
  if(page=="Screen saver"||page=="Appearance")return;
- if(e.Handled||e.OriginalSource is TextBox||page=="review"||page=="agents"||page=="diagnostics"||page=="settings")return;
+ if(e.Handled||e.OriginalSource is TextBox||page=="review"||page=="agents"||page=="diagnostics"||page=="Bluetooth"||page=="Updates"||page=="settings")return;
  var pt=Forms.Cursor.Position;startX=pt.X;startY=pt.Y;startW=s.Width;origLeft=Left;origTop=Top;
  double x=e.GetPosition(this).X;resize=page=="idle"&&!clockOnly&&(x<12||x>Width-12);drag=!resize;CaptureMouse();e.Handled=true;
  }
@@ -529,13 +530,13 @@ partial class Island:Window {
  }
  void UpIsland(object sender,MouseEventArgs e){
  if(!drag&&!resize)return;var pt=Forms.Cursor.Position;bool tap=drag&&Math.Abs(pt.X-startX)+Math.Abs(pt.Y-startY)<5;
- drag=resize=false;ReleaseMouseCapture();Save();if(tap&&page=="idle"&&(AgentBanner()||approvalWindow!=IntPtr.Zero&&DateTime.Now>=peekUntil))Open("review");else if(tap&&(page=="idle"||page=="alert"))Open("main");
+ drag=resize=false;ReleaseMouseCapture();Save();if(tap&&page=="idle"&&(AgentBanner()||approvalWindow!=IntPtr.Zero&&DateTime.Now>=peekUntil))Open("review");else if(tap&&page=="device")Open("Bluetooth");else if(tap&&(page=="idle"||page=="alert"))Open("main");
  }
  void Tick(){
  if(drag||resize||locked)return;
  if(page=="saver")SaverTick();
  if(page=="idle"&&IsMouseOver&&s.Hover&&(DateTime.Now-inside).TotalMilliseconds>390){if(AgentBanner()||approvalWindow!=IntPtr.Zero)Open("review");else ShowPage("main");}
- if(page=="alert"&&DateTime.Now>until){if(IsMouseOver&&s.Hover)ShowPage("main");else Collapse();}
+ if((page=="alert"||page=="device")&&DateTime.Now>until){if(IsMouseOver&&s.Hover)ShowPage("main");else Collapse();}
  if(page=="main"&&!held&&!IsMouseOver&&(DateTime.Now-away).TotalMilliseconds>650)Collapse();
  if(Width!=targetW||Height!=targetH){
  double rate=page=="saver"?.18:.31;
@@ -549,7 +550,7 @@ partial class Island:Window {
  handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
  System.Windows.Interop.HwndSource.FromHwnd(handle).AddHook(KeyHook);Bind();if(s.Alerts)Connect();
  if(testing){Test();return;}
- Every(125,CheckAway);
+ InitUpdates();ScanDevices();Every(6000,ScanDevices);Every(125,CheckAway);
  Every(30000,()=>{if(!locked&&page=="saver")RefreshWeather();});
  try{File.WriteAllText(Path.Combine(home,"startup.txt"),"Process "+Process.GetCurrentProcess().Id+" · Ctrl+Alt+H registered: "+hotkey+" · Animation rows: "+frames.Count(f=>f!=null&&f.Count>0));}catch(Exception ex){Error("Startup check",ex);}
  var openSignal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\HaloIslandShow");
@@ -624,7 +625,7 @@ partial class Island:Window {
  File.WriteAllLines("checks.txt",result);
  recent.Clear();message="";source="Windows";title="";by="";art=null;session=null;duration=elapsed=0;playing=false;active.Clear();agentLine="";jobs.Clear();jobs.Add(sample);approvalWindow=IntPtr.Zero;until=DateTime.MinValue;frameNumber=9;
  }catch(Exception ex){File.WriteAllText("failure.txt",ex.ToString());Environment.Exit(1);}
- try{foreach(var name in new[]{"idle","main","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal"}){
+ SampleDevices();try{foreach(var name in new[]{"idle","main","Bluetooth","device","Updates","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal"}){
  bool sceneTest=Array.IndexOf(scenes,name)>0;
  if(sceneTest){s.Scene=Array.IndexOf(scenes,name);playing=true;title=FullTitle("Velvet Horizon — Juniper Lane · Extended studio version   "+new string('a',105)+" · End");s.Speed=100;s.Strength=80;}
  if(name=="clock"){playing=false;approvalWindow=IntPtr.Zero;jobs.Clear();until=DateTime.MinValue;}
@@ -662,7 +663,7 @@ partial class Island:Window {
  MouseRightButtonUp+=delegate{Open("settings");Activate();};KeyDown+=(o,e)=>{if(e.Key==Key.Escape)Collapse();};
  }
  [STAThread]static void Main(string[] args){
- bool test=args.Contains("--test"),first;
+ if(args.Length>0&&(args[0]=="--verify-update"||args[0]=="--verify-latest"||args[0]=="--apply-update")){Environment.ExitCode=UpdateCommand(args);return;}bool test=args.Contains("--test"),first;
  using(var mutex=new System.Threading.Mutex(true,@"Local\HaloIslandDesktop"+(test?"Test":""),out first)){
  if(!first){if(!test)try{using(var ev=System.Threading.EventWaitHandle.OpenExisting(@"Local\HaloIslandShow"))ev.Set();}catch(Exception){}return;}
  try{var app=new Application();app.DispatcherUnhandledException+=(o,e)=>{Error("UI",e.Exception);e.Handled=!test&&log.Count<10;};app.Run(new Island(test));}
