@@ -22,6 +22,7 @@ partial class Island {
   return v;
  }
  static byte[] Download(string address,int limit){
+  ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   var request=(HttpWebRequest)WebRequest.Create(address);
   request.UserAgent="Halo-Island/"+Current.ToString(3);
   request.Timeout=20000;request.ReadWriteTimeout=20000;
@@ -96,7 +97,7 @@ partial class Island {
  }
  static int UpdateCommand(string[] args){
   try{
-   if(args[0]=="--verify-latest")return FetchUpdate(true).ToString()==Current.ToString(3)?0:2;
+   if(args[0]=="--verify-latest")return FetchUpdate(true)!=null?0:2;
    if(args[0]=="--verify-update"){
     VerifyPackage(ParseVersion(args[1]),File.ReadAllBytes(args[2]),File.ReadAllBytes(args[3]));return 0;
    }

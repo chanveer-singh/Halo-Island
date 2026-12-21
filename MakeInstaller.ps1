@@ -41,7 +41,7 @@ function Write-MsiTable([string]$name,[string]$cols,[string]$types,[string]$keys
  try{Invoke-MsiMethod $database Import @($folder,"$name.idt")}catch{throw "$name - $_"}
 }
 $wi=New-Object -ComObject WindowsInstaller.Installer
-$msi="$folder\Halo-Island-Setup-1.4.0.msi"
+$msi="$folder\Halo-Island-Setup-1.4.1.msi"
 $database=Invoke-MsiMethod $wi OpenDatabase @($msi,[int]3)
 $summary=$database.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$database,@([int]20))
 $props=@{2='Installation Database';3='Halo Island';4='Halo Island';5='Installer';7='Intel;1033';9=[guid]::NewGuid().ToString('B').ToUpperInvariant();14=500;15=10;18='Windows Installer';19=2}
@@ -50,7 +50,7 @@ foreach($id in $props.Keys){
 }
 Invoke-MsiMethod $summary Persist
 Write-MsiTable Property 'Property|Value' 's72|l0' Property @(
- 'ProductName|Halo Island','ProductCode|{B95CBE44-7133-41A6-8E71-C73D16D30911}','ProductVersion|1.4.0','ProductLanguage|1033','SecureCustomProperties|PREVHALO',
+ 'ProductName|Halo Island','ProductCode|{1E359350-328A-435C-98D6-8259B11DA438}','ProductVersion|1.4.1','ProductLanguage|1033','SecureCustomProperties|PREVHALO',
  'Manufacturer|Halo Island','UpgradeCode|{853B52A1-B47C-465A-A881-97BF25C0469D}','ARPNOMODIFY|1','DefaultUIFont|Normal','STARTLOGIN|1')
 Write-MsiTable Directory 'Directory|Directory_Parent|DefaultDir' 's72|S72|l255' Directory @(
  'TARGETDIR||SourceDir','LocalAppDataFolder|TARGETDIR|.','LocalPrograms|LocalAppDataFolder|Programs','INSTALLDIR|LocalPrograms|HALOIS^Halo Island:.',
@@ -64,7 +64,7 @@ Write-MsiTable Registry 'Registry|Root|Key|Name|Value|Component_' 's72|i2|l255|L
 Write-MsiTable Feature 'Feature|Feature_Parent|Title|Description|Display|Level|Directory_|Attributes' 's38|S38|L64|L255|I2|i2|S72|i2' Feature @('Main||Halo Island||1|1|INSTALLDIR|0')
 Write-MsiTable FeatureComponents 'Feature_|Component_' 's38|s72' 'Feature_|Component_' @('Main|HaloApp','Main|HaloStart')
 Write-MsiTable File 'File|Component_|FileName|FileSize|Version|Language|Attributes|Sequence' 's72|s72|l255|i4|S72|S20|I2|i4' File @(
- "Halo.exe|HaloApp|Halo.exe|$((Get-Item Halo.exe).Length)|1.4.0.0||512|1",
+ "Halo.exe|HaloApp|Halo.exe|$((Get-Item Halo.exe).Length)|1.4.1.0||512|1",
  "Welcome.txt|HaloApp|Welcome.txt|$((Get-Item Welcome.txt).Length)|||512|2",
  "Report-Agent.ps1|HaloApp|REPORT~1.PS1^Report-Agent.ps1|$((Get-Item Report-Agent.ps1).Length)|||512|3")
 Write-MsiTable Media 'DiskId|LastSequence|DiskPrompt|Cabinet|VolumeLabel|Source' 'i2|i4|L64|S255|S32|S72' DiskId @('1|3||#Halo.cab||')
@@ -75,7 +75,7 @@ Write-MsiTable Signature 'Signature|FileName|MinVersion|MaxVersion|MinSize|MaxSi
 Write-MsiTable RegLocator 'Signature_|Root|Key|Name|Type' 's72|i2|s255|S255|I2' Signature_ @('BuildString|2|SOFTWARE\Microsoft\Windows NT\CurrentVersion|CurrentBuildNumber|2')
 Write-MsiTable AppSearch 'Property|Signature_' 's72|s72' 'Property|Signature_' @('OSBUILD|BuildString')
 Write-MsiTable LaunchCondition 'Condition|Description' 's255|l255' Condition @('Installed OR OSBUILD >= 17763|Halo Island needs Windows 10 build 17763 or later.')
-Write-MsiTable Upgrade 'UpgradeCode|VersionMin|VersionMax|Language|Attributes|Remove|ActionProperty' 's38|S20|S20|S255|i4|S255|s72' 'UpgradeCode|VersionMin|VersionMax|Language|Attributes' @('{853B52A1-B47C-465A-A881-97BF25C0469D}||1.4.0||0||PREVHALO')
+Write-MsiTable Upgrade 'UpgradeCode|VersionMin|VersionMax|Language|Attributes|Remove|ActionProperty' 's38|S20|S20|S255|i4|S255|s72' 'UpgradeCode|VersionMin|VersionMax|Language|Attributes' @('{853B52A1-B47C-465A-A881-97BF25C0469D}||1.4.1||0||PREVHALO')
 Write-MsiTable InstallExecuteSequence 'Action|Condition|Sequence' 's72|S255|I2' Action @(
  'FindRelatedProducts|NOT Installed|150','RemoveExistingProducts|PREVHALO|1510',
  'AppSearch||50','LaunchConditions||100','CostInitialize||800','FileCost||900','CostFinalize||1000','InstallValidate||1400','InstallInitialize||1500',

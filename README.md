@@ -2,7 +2,7 @@
 
 A compact Windows clock that expands into a media player, agent activity view and full-screen weather clock.
 
-[**Download the Windows installer (v1.4.0)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.4.0/Halo-Island-Setup-1.4.0.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
+[**Download the Windows installer (v1.4.1)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.4.1/Halo-Island-Setup-1.4.1.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
 
 ![Halo shows a running task, song progress and time](images/duet.png)
 
@@ -14,7 +14,7 @@ A compact Windows clock that expands into a media player, agent activity view an
 
 Designed for Windows 10 build 17763 or newer and Windows 11 with .NET Framework 4.8. Tested on Windows 11. The installers are unsigned. Check the file against [SHA256SUMS](SHA256SUMS) before installation. The original installers are free to use and share unchanged.
 
-## Bluetooth and updates in 1.4.0
+## Bluetooth and updates in 1.4.1
 
 ![Sample Bluetooth connection banner](images/connected.png)
 
@@ -24,7 +24,7 @@ Open **Devices** on the expanded island. Halo lists paired Bluetooth and Bluetoo
 
 Halo checks paired devices locally every six seconds. Turn off **Show connection pop-ups** to limit checks to the open device panel. Halo does not upload accessory names.
 
-Install 1.4.0 manually once to switch from older builds. Under **Settings → Updates**, automatic updates are on by default for the standard per-user installation. Halo checks the latest stable GitHub release at startup and every 12 hours. It verifies the MSI against GitHub's SHA-256 digest and the embedded release key, then restarts to install when the island is idle. The manual check lets you choose when to restart. GitHub receives standard web request information.
+Install 1.4.1 manually once to switch from older builds. Under **Settings → Updates**, automatic updates are on by default for the standard per-user installation. Halo checks the latest stable GitHub release at startup and every 12 hours. It verifies the MSI against GitHub's SHA-256 digest and the embedded release key, then restarts to install when the island is idle. The manual check lets you choose when to restart. GitHub receives standard web request information.
 
 The detached **.msi.sig** authenticates updates to Halo. Windows still displays **Unknown publisher** for this build. No local certificate installation is required.
 
@@ -65,7 +65,7 @@ Run these commands from a Windows PowerShell terminal at the repository root. Th
 ~~~powershell
 .\build.ps1 -PublicBuild
 .\MakeInstaller.ps1
-.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.4.0.msi
+.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.4.1.msi
 ~~~
 
 The public executable and MSI appear under **release**. Run the executable with **--test** from a separate writable folder to generate checks.txt and preview images. Approval tests exercise a temporary dummy window. A shortcut check can report false while another copy is running.
@@ -77,8 +77,8 @@ For Windows publisher signing, pass `-SigningThumbprint` to MakeInstaller.ps1 wi
 On the maintainer's signing PC, run the following after the final MSI is built.
 
 ~~~powershell
-.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.4.0.msi
-.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.4.0.msi
+.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.4.1.msi
+.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.4.1.msi
 ~~~
 
 Publish the MSI and matching .msi.sig together under a stable vX.Y.Z tag. The signature covers the exact filename, a line feed and the MSI bytes. The private update key stays in the maintainer's Windows user key container. Losing it requires a manually installed release with a replacement verification key. Forks should configure their own repository and key before distribution.
