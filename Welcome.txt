@@ -1,4 +1,4 @@
-HALO ISLAND   |   Windows desktop edition 1.3.0
+HALO ISLAND   |   Windows desktop edition 1.3.1
 
 Right-click the notch and choose Screen saver to preview the flip clock
 or set a delay from 1 to 120 minutes. The default is 15 minutes without
@@ -44,8 +44,3 @@ Optional features start off. Enable them only if wanted in Settings.
 To stop opening at sign-in, remove the Halo Island shortcut in shell:startup.
 Quit Halo from the tray before uninstalling in Settings > Apps > Installed apps.
 Preferences and local status reports remain in %LOCALAPPDATA%\HaloIsland.
-
-
-
-
-

@@ -26,11 +26,8 @@ class Settings {
  public int AwayMinutes=15;
  public string WeatherCity="";
  public bool Fahrenheit=false;
-#if PUBLIC_BUILD
- public Settings(){Activity=Approvals=AgentPreviews=Alerts=Agents=false;}
-#endif
- public bool CompanionLayout=false,Activity=true;
- public bool Seconds=false,Twelve=false,AutoPet=true,Shortcut=true,Approvals=true;
+ public bool CompanionLayout=false,Activity=false;
+ public bool Seconds=false,Twelve=false,AutoPet=true,Shortcut=true,Approvals=false;
  public int[] Gains=new int[5];
  public int Scene=0;
  public double Speed=100,Strength=80;
@@ -38,8 +35,8 @@ class Settings {
  public string Screen="";
  public double Width=238,X=.5,Y=0;
  public string Theme="Device",Names="Hermes, Codex, Claude, Cursor, Gemini, Copilot, Ollama, OpenCode, Aider, Goose, Windsurf, OpenClaw";
- public bool AgentPreviews=true,Visualizer=true;
- public bool Glass=true,Alerts=true,Private=true,Hover=true,Agents=true;
+ public bool AgentPreviews=false,Visualizer=true;
+ public bool Glass=true,Alerts=false,Private=true,Hover=true,Agents=false;
 }
 partial class Island:Window {
  static string home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"HaloIsland");
@@ -318,7 +315,9 @@ partial class Island:Window {
  if(busy||locked)return;busy=true;
  try{
  if(manager==null)manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
+ var previousSource=session==null?null:session.SourceAppUserModelId;
  var sessions=manager.GetSessions();session=sessions.FirstOrDefault(x=>x.SourceAppUserModelId==selected)??manager.GetCurrentSession();
+ if(session!=null&&session.SourceAppUserModelId!=previousSource){lastMedia=DateTime.MinValue;title=by="";art=null;}
  if(session==null){allowShuffle=allowRepeat=false;media="No active session";title=by="";art=null;playing=false;elapsed=duration=0;return;}
  media=session.SourceAppUserModelId.Split('!')[0];var infoNow=session.GetPlaybackInfo();
  allowShuffle=infoNow.Controls.IsShuffleEnabled;allowRepeat=infoNow.Controls.IsRepeatEnabled;shuffle=infoNow.IsShuffleActive??false;repeat=infoNow.AutoRepeatMode??Windows.Media.MediaPlaybackAutoRepeatMode.None;
@@ -333,7 +332,7 @@ partial class Island:Window {
   try{art=await Artwork(info.Thumbnail);}catch(Exception ex){Error("Album cover",ex);}
  }
  }
- }catch(Exception e){Error("Media",e);media="Unavailable";manager=null;session=null;playing=false;title="";art=null;}
+ }catch(Exception e){Error("Media",e);media="Unavailable";manager=null;session=null;playing=allowShuffle=allowRepeat=false;title=by="";elapsed=duration=0;art=null;}
  finally{busy=false;Update();}
  }
  void Cycle(){try{if(manager==null)return;var list=manager.GetSessions().Select(x=>x.SourceAppUserModelId).ToList();if(list.Count==0)return;
@@ -644,10 +643,9 @@ partial class Island:Window {
  Console.WriteLine("UI passed");Environment.Exit(0);}catch(Exception e){File.WriteAllText("failure.txt",e.ToString());Environment.Exit(1);}}
  Island(bool test){
  testing=test;
-#if PUBLIC_BUILD
  if(testing){home=Path.Combine(Environment.CurrentDirectory,"test-profile");file=Path.Combine(home,"preferences.json");inbox=Path.Combine(home,"Agents");hermes=Path.Combine(home,"no-pet");}
-#endif
- try{Directory.CreateDirectory(inbox);if(File.Exists(file))s=json.Deserialize<Settings>(File.ReadAllText(file))??new Settings();}catch(Exception ex){Error("Preferences",ex);}
+ try{Directory.CreateDirectory(inbox);if(!testing&&File.Exists(file))s=json.Deserialize<Settings>(File.ReadAllText(file))??new Settings();}catch(Exception ex){Error("Preferences",ex);}
+ if(s.Names==null)s.Names="";
  if(s.Gains==null||s.Gains.Length!=5||s.Gains.Any(g=>g>9||g< -9))s.Gains=new int[5];
  s.AwayMinutes=(int)Clamp(s.AwayMinutes,1,120);
  s.WeatherCity=Clean(s.WeatherCity);

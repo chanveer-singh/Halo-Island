@@ -73,7 +73,10 @@ partial class Island {
     weatherError=ex is InvalidDataException?"City not found":"Weather offline";
     retryWeather=DateTime.UtcNow.AddMinutes(5);Error("Weather",ex);
    }
-  }finally{loadingCity="";PaintWeather();}
+  }finally{
+   loadingCity="";PaintWeather();
+   if(!locked&&s.WeatherCity!=city&&(page=="Screen saver"||page=="saver"))RefreshWeather();
+  }
  }
  void PaintWeather(){
   var f=forecast;

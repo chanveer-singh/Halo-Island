@@ -2,13 +2,13 @@
 
 A compact Windows clock that expands into a media player, agent activity view and full-screen weather clock.
 
-[**Download Halo Island for Windows**](https://github.com/chanveer-singh/Halo-Island/releases/latest) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
+[**Download the Windows installer (v1.3.1)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.3.1/Halo-Island-Setup-1.3.1.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
 
 ![Halo shows a running task, song progress and time](images/duet.png)
 
 ## Install
 
-1. On the latest release page, download the **.msi** file under **Assets**. The automatically generated source archives are for developers.
+1. Use the installer link above or download the **.msi** from the [latest release](https://github.com/chanveer-singh/Halo-Island/releases/latest). The automatically generated source archives are for developers.
 2. Quit an older running copy from the tray. Run the MSI and choose whether Halo should start at sign-in.
 3. Open **Halo Island** from Start. Hover to expand and right-click for Settings.
 
@@ -51,6 +51,7 @@ Run these commands from a Windows PowerShell terminal at the repository root. Th
 ~~~powershell
 .\build.ps1 -PublicBuild
 .\MakeInstaller.ps1
+.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.3.1.msi
 ~~~
 
 The public executable and MSI appear under **release**. Run the executable with **--test** from a separate writable folder to generate checks.txt and preview images. Approval tests exercise a temporary dummy window. A shortcut check can report false while another copy is running.

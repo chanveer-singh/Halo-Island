@@ -44,13 +44,19 @@ partial class Island {
    int msg=prefix.IndexOf("\"type\":\"event_msg\",\"payload\":{\"type\":\"",StringComparison.Ordinal);
    if(msg<0||msg>100||!prefix.StartsWith("{\"timestamp\":\""))return;
    DateTimeOffset stamp;
-   if(!DateTimeOffset.TryParse(prefix.Split('"')[3],out stamp))return;
+   var fields=prefix.Split('"');
+   if(fields.Length<4||!DateTimeOffset.TryParse(fields[3],out stamp))return;
    var t=stamp.UtcDateTime;
-   var type=prefix.Substring(msg).Split('"')[9];
+   var payload=prefix.Substring(msg).Split('"');
+   if(payload.Length<10)return;
+   var type=payload[9];
    if(type=="task_started"){Start=t;Stage="Getting started";}
    if(type=="task_complete"||type=="turn_aborted"||type=="task_aborted"){
     var seconds=(t-Start).TotalSeconds;
-    if(type=="task_complete"&&seconds>3&&seconds<7200)Samples.Add(seconds);
+    if(type=="task_complete"&&seconds>3&&seconds<7200){
+     Samples.Add(seconds);
+     if(Samples.Count>7)Samples.RemoveAt(0);
+    }
     Start=default(DateTime);Stage="Done";
    }
    if(type=="item_completed"){
