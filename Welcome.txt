@@ -1,4 +1,4 @@
-﻿HALO ISLAND   |   Windows desktop edition 1.5.0
+﻿HALO ISLAND   |   Windows desktop edition 1.6.0
 
 Open Devices to see paired Bluetooth accessories. Use Settings > Updates
 to manage automatic GitHub updates. Halo restarts when an update installs.
@@ -6,7 +6,7 @@ to manage automatic GitHub updates. Halo restarts when an update installs.
 Right-click the notch and choose Screen saver to preview the flip clock
 or set a delay from 1 to 120 minutes. The default is 15 minutes without
 mouse, keyboard or touch input. Music and background work can continue.
-The clock fills the monitor containing the notch. Type a city and click
+Select Clock size & position to drag the clock and scroll to resize. Save to keep it. Type a city and click
 Apply in Screen saver settings to see weather beside the hours and minutes.
 Choose Background & colors for Live weather, a landscape, manual scenes, a still Normal
 background, speed, intensity and color themes. Long song titles scroll.

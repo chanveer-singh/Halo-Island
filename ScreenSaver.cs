@@ -35,7 +35,7 @@ partial class Island {
   if(locked||drag||resize||submitting||openingAgent)return;
   uint input;if(!InputTime(out input))return;
   if(page=="saver"){
-   if(input!=sleepStamp)Wake();
+   if(!editingClock&&input!=sleepStamp)Wake();
    return;
   }
   if(s.ScreenSaver&&Due(unchecked((uint)Environment.TickCount),input,s.AwayMinutes))StartAway(input,false);
@@ -65,7 +65,7 @@ partial class Island {
   previewClock=false;
  }
  void LeaveFullScreen(){
-  sky=null;
+  ClearLayout();sky=null;
   shell.Clip=null;Theme();
   if(notchBefore.Width>0){Width=notchBefore.Width;Height=notchBefore.Height;Left=notchBefore.Left;Top=notchBefore.Top;}
  }
@@ -85,7 +85,7 @@ partial class Island {
   var help=T("Move the mouse or press a key to return. Music can keep playing. Windows sleep and lock settings still apply.",13,false,dim);
   help.TextWrapping=TextWrapping.Wrap;help.Margin=new Thickness(0,16,0,12);panel.Children.Add(help);
   var preview=new Button{Content="Preview flip clock",Width=180,Height=34,Background=accent,Foreground=light?Brushes.White:B("#111727"),BorderThickness=new Thickness(0),Cursor=Cursors.Hand};
-  preview.Click+=delegate{Save();uint stamp;if(InputTime(out stamp))StartAway(stamp,true);};panel.Children.Add(preview);
+  preview.Click+=delegate{Save();uint stamp;if(InputTime(out stamp))StartAway(stamp,true);};var controls=Row();panel.Children.Add(controls);controls.Children.Add(preview);Gap(controls,10);controls.Children.Add(Click("Clock size & position",EditClock,212,"Drag and resize in full screen",true));
  }
  void BuildSaver(){
   targetW=display.Width;targetH=display.Height;
@@ -122,7 +122,7 @@ partial class Island {
   var glass=new Border{Child=body,CornerRadius=new CornerRadius(23),Padding=new Thickness(21,16,16,19),
    Background=new SolidColorBrush(light?Color.FromArgb(192,249,252,255):Color.FromArgb(158,9,16,34)),
    BorderBrush=new SolidColorBrush(Color.FromArgb(52,255,255,255)),BorderThickness=new Thickness(.7)};
-  layers.Children.Add(new Viewbox{Child=glass,Width=Math.Min(targetW*.61,targetH*1.14),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+  AddClock(layers,glass);
   shell.Child=layers;
   SetClock(DateTime.Now);SyncSaver();
  }

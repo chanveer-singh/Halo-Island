@@ -98,6 +98,7 @@ partial class Island {
   double coverage=fresh?f.Cover/100:choice==1||choice==4?.06:choice==8||choice==9?.2:choice==11?0:.76;
   if(fresh&&f.Precip>.01&&choice!=5&&choice!=6)choice=3;
   double rain=choice==3?(fresh?Math.Min(1,.17+Math.Sqrt(Math.Max(0,f.Precip))*.55+(code>=95?.35:0)):.84):0;
+  sky.Track(live&&known,known?f.Latitude:0,known?f.Longitude:0);
   sky.Configure(choice,planets,s.View,coverage,wind,fresh?f.Bearing:270,fresh?f.Gust:wind*1.6,fog,rain,s.Speed/100,s.Strength/100,light);
  }
 }
@@ -107,7 +108,7 @@ class Sky:FrameworkElement {
  readonly Dot[] particles=new Dot[520];
  readonly Stopwatch clock=Stopwatch.StartNew();
  readonly ImageSource[] clouds=new ImageSource[4];
- DrawingGroup land;
+ ImageSource land;
  int mode=-1;bool night,light;
  double speed,strength,t,last;
  Brush skyBrush,shade,halo,sun;
@@ -143,76 +144,48 @@ class Sky:FrameworkElement {
   var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap(640,260,96,96,PixelFormats.Pbgra32);
   bitmap.Render(cloud);bitmap.Freeze();return bitmap;
  }
- static DrawingGroup Landscape(bool night,bool sunny){
-  var g=new DrawingGroup();
-  using(var d=g.Open()){
-   for(int layer=0;layer<4;layer++){
-    var r=new Random(883+layer);var path=new StreamGeometry();
-    using(var c=path.Open()){
-     c.BeginFigure(new Point(0,770),true,true);double rough=0;
-     for(int i=0;i<=1370;i+=3){
-      rough=rough*.91+(r.NextDouble()-.5)*5;
-      double y=595+layer*44+Math.Sin(i*.008+layer*3)*32+Math.Cos(i*.021+layer*2)*10+rough;
-      y+=62*Math.Sin(i/1360.0*Math.PI);
-      c.LineTo(new Point(i,y),true,false);
-      if(layer==3&&r.NextDouble()>.4){
-       double h=7+r.NextDouble()*28;
-       c.LineTo(new Point(i+2,y-h),true,false);c.LineTo(new Point(i+5,y),true,false);
-      }
-     }
-     c.LineTo(new Point(1370,800),true,false);
-    }
-    var col=night?new[]{"#263358","#182848","#101B34","#080F21"}:sunny?new[]{"#577C94","#395972","#28475C","#102E46"}:new[]{"#4B6179","#384C67","#1F304B","#111E34"};
-    d.DrawGeometry(Paint(RGB(col[layer]),.82),null,path);
-   }
+ static System.Windows.Media.Imaging.BitmapSource ReadAtlas(string name){
+  using(var stream=typeof(Sky).Assembly.GetManifestResourceStream(name)){
+   var image=System.Windows.Media.Imaging.BitmapFrame.Create(stream,System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+   image.Freeze();return image;
   }
-  g.Freeze();return g;
+ }
+ static class Art {
+  public static readonly System.Windows.Media.Imaging.BitmapSource Terrain=ReadAtlas("Terrain.png"),Air=ReadAtlas("Atmosphere.png");
+  public static ImageSource Cut(System.Windows.Media.Imaging.BitmapSource source,int x,int y,int width,int height){
+   var image=new System.Windows.Media.Imaging.CroppedBitmap(source,new Int32Rect(x,y,width,height));image.Freeze();return image;
+  }
+  public static readonly ImageSource[] Landscapes={
+   Cut(Terrain,1,49,1252,259),Cut(Terrain,1,337,1252,286),Cut(Terrain,1,642,1252,295),Cut(Terrain,1,989,1252,264)};
+  public static readonly ImageSource Cumulus=Cut(Air,0,0,1254,476),Wisps=Cut(Air,0,487,1254,345),Moon=Cut(Air,437,870,370,370);
+ }
+ void PrepareLand(){
+  // Composite atmospheric lighting once per sky update, keeping transparent edges intact.
+  var source=Art.Landscapes[view];
+  var visual=new DrawingVisual();
+  var bounds=new Rect(0,0,source.Width,source.Height);
+  using(var d=visual.RenderOpen()){
+   d.DrawImage(source,bounds);
+   d.PushOpacityMask(new ImageBrush(source));
+   d.DrawRectangle(Paint(RGB("#121F43"),darkness*(view==2?.32:.72)),null,bounds);
+   if(dusk>0){
+    var light=new LinearGradientBrush(Color.FromArgb((byte)(dusk*125),255,136,69),Color.FromArgb(44,76,27,80),orbit.Sun.X<.5?0:180);
+    d.DrawRectangle(light,null,bounds);
+   }
+   d.DrawRectangle(Paint(RGB("#52667E"),cover*.25+rain*.19),null,bounds);
+   d.Pop();
+  }
+  var bitmap=new System.Windows.Media.Imaging.RenderTargetBitmap((int)source.Width,(int)source.Height,96,96,PixelFormats.Pbgra32);
+  bitmap.Render(visual);bitmap.Freeze();land=bitmap;
  }
  static double Unit(double x){return Math.Max(0,Math.Min(1,x));}
  static Color Mix(Color a,Color b,double t){
   t=Unit(t);return Color.FromRgb((byte)(a.R+(b.R-a.R)*t),(byte)(a.G+(b.G-a.G)*t),(byte)(a.B+(b.B-a.B)*t));
  }
- static DrawingGroup Horizon(int view,bool dark,bool clear){
-  if(view==0)return Landscape(dark,clear);
-  var g=new DrawingGroup();var rnd=new Random(913);
-  using(var d=g.Open()){
-   if(view==2){
-    for(int layer=0;layer<3;layer++){
-     var b=Paint(RGB(dark?new[]{"#25304D","#161E38","#090E21"}[layer]:new[]{"#695F80","#363D5B","#16233D"}[layer]),.94);
-     var window=Paint(RGB(dark?"#FFDB94":"#FFDBC0"),dark?.85:.42);
-     for(int x=-3;x<1360;){
-      int width=rnd.Next(22,77),y=rnd.Next(572,690)+layer*36;
-      if(x>330&&x<1040)y+=44;
-      d.DrawRectangle(b,null,new Rect(x,y,width,810-y));
-      if(rnd.Next(4)==1)d.DrawRectangle(b,null,new Rect(x+width*.4,y-17,3,18));
-      for(int u=x+5;u<x+width-5;u+=9)for(int v=y+9;v<768;v+=12)
-       if(rnd.NextDouble()<(dark?.31:.13))d.DrawRectangle(window,null,new Rect(u,v,4,6));
-      x+=width+rnd.Next(0,4);
-     }
-    }
-   }else{
-    for(int layer=0;layer<4;layer++){
-     var path=new StreamGeometry();
-     using(var c=path.Open()){
-      c.BeginFigure(new Point(0,780),true,true);
-      for(int x=0;x<=1360;x+=4){
-       double y=600+layer*39+Math.Sin(x*.005+layer*2.2)*38+Math.Cos(x*.009+layer)*10;
-       if(view==1)y+=rnd.NextDouble()*6-60*Math.Pow(Math.Cos(x*Math.PI/1360),4);
-       c.LineTo(new Point(x,y),true,false);
-      }
-      c.LineTo(new Point(1360,780),true,false);
-     }
-     var colors=dark?new[]{"#364673","#202F51","#19253F","#0B152E"}:view==1?new[]{"#678699","#486B86","#244761","#102941"}:new[]{"#DEAD7D","#BB7756","#884347","#4D2A42"};
-     d.DrawGeometry(Paint(RGB(colors[layer]),.96),null,path);
-    }
-   }
-  }
-  g.Freeze();return g;
- }
  Daylight orbit;
  int view=-1;
  double cover,wind,windX,windY,gust,fog,rain,darkness,dusk;
- Brush moon,moonShade,water,mist,reflection;
+ Brush moonShade,mist,reflection;
  Geometry phaseShape;
  static StreamGeometry LunarShape(double phase){
   var g=new StreamGeometry();double k=Math.Cos(phase*Math.PI/180),sign=phase<=180?1:-1;
@@ -243,20 +216,26 @@ class Sky:FrameworkElement {
   var veil=light?RGB("#F5F8FF"):RGB("#050B1F");
   shade=new RadialGradientBrush(veil,Color.FromArgb(0,veil.R,veil.G,veil.B)){RadiusX=.44,RadiusY=.39,Opacity=light?.48:night?.36:.42};
   sun=Paint(RGB("#FFF6D6"),1);halo=Glow(RGB("#FFDA89"),.88);
-  moon=Paint(RGB("#F1F6FF"),1);moonShade=Paint(RGB("#505E89"),.64);phaseShape=LunarShape(orbit.Phase);
+  moonShade=Paint(RGB("#505E89"),.64);phaseShape=LunarShape(orbit.Phase);
   mist=Paint(Mix(mid,low,.45),.6);
-  water=new LinearGradientBrush(Mix(low,mid,.56),Mix(top,RGB("#08192E"),.62),90);
   reflection=Paint(RGB(altitude<0?"#C2E1FF":"#FFE7B2"),.43);
+  if(mode!=7)PrepareLand();
   if(rebuild){
-   land=Horizon(view,night,mode==1);
+
    if(mode!=7)for(int i=0;i<4;i++)clouds[i]=Cloud(23+i,RGB(night?"#697EA9":mode==3?"#77899C":"#FFF9F1"));
   }
   InvalidateVisual();
+ }
+ bool trackPosition;
+ double observerLat,observerLon,lastOrbit;
+ public void Track(bool enabled,double lat,double lon){
+  trackPosition=enabled;observerLat=lat;observerLon=lon;
  }
  public void Frame(){
   if(mode<1||mode==7||speed==0||!SystemParameters.ClientAreaAnimation)return;
   double now=clock.Elapsed.TotalSeconds;
   if(now-last<.038)return;
+  if(trackPosition&&now-lastOrbit>=1){orbit=Daylight.At(DateTime.UtcNow,observerLat,observerLon);lastOrbit=now;}
   last=now;t=now*speed;InvalidateVisual();
  }
  static double Wrap(double x){return x-Math.Floor(x);}
@@ -265,7 +244,7 @@ class Sky:FrameworkElement {
   double visible=Unit(1-cover*cover*.89-fog*.65-rain*.55)*(lunar?(.35+.65*darkness):1);
   if(visible<.02)return;
   double arc=Math.Sqrt(Unit(1-Math.Pow((body.X-.5)/.421,2)));
-  double y=.786-.69*Math.Pow(Unit((body.Altitude+1)/91),.39);
+  double y=.748-.65*Math.Pow(Unit((body.Altitude+1)/91),.39);
   y-=Math.Min(.21,Math.Max(0,y-.11))*arc*Unit(body.Altitude/16);
   var p=new Point(body.X*w,y*h);double r=Math.Min(w,h)*(lunar?.046:.056);
   d.PushOpacity(visible);
@@ -273,9 +252,9 @@ class Sky:FrameworkElement {
    d.DrawEllipse(Glow(RGB("#B4D6FF"),.22*(1-Math.Cos(orbit.Phase*Math.PI/180))),null,p,4*r,4*r);
    d.DrawEllipse(moonShade,null,p,r,r);
    d.PushTransform(new TranslateTransform(p.X,p.Y));d.PushTransform(new ScaleTransform(r,r));
-   d.DrawGeometry(moon,null,phaseShape);d.Pop();d.Pop();
+   d.PushClip(phaseShape);d.DrawImage(Art.Moon,new Rect(-1,-1,2,2));d.Pop();d.Pop();d.Pop();
   }else{
-   d.DrawEllipse(halo,null,p,r*6,r*6);
+   d.DrawEllipse(halo,null,p,r*7,r*7);d.DrawEllipse(Glow(RGB("#FFF3BF"),.96),null,p,r*2.3,r*2.3);
    d.DrawEllipse(sun,null,p,r,r);
   }
   d.Pop();
@@ -299,23 +278,24 @@ class Sky:FrameworkElement {
   DrawBody(d,orbit.Moon,true,w,h);DrawBody(d,orbit.Sun,false,w,h);
   double travel=(wind*t+.4*gust*(t-Math.Sin(t*.52)/.52))*.00055;
   double side=windX*(wind+.5*gust*(1-Math.Cos(t*.52)));
-  int layers=(int)Math.Round(16*cover);
+  int layers=cover<.01?0:2+(int)Math.Round(10*cover);
   for(int i=0;i<layers;i++){
    var p=particles[i+21];double drift=travel*(.5+p.z);
    double x=Wrap(p.x+drift*windX)*2.1-.55;
-   double y=.04+Wrap(p.y+drift*.4*windY)*.7;
-   d.PushTransform(new TranslateTransform(x*w,y*h));d.PushTransform(new ScaleTransform(w*(.2+.19*p.z),h*.42));
-   d.PushOpacity((.26+.57*cover)*(night?.65:1));d.DrawImage(clouds[i%4],new Rect(-1.6,-.8,3.2,1.3));d.Pop();d.Pop();d.Pop();
+   double heightPhase=Wrap(p.y+drift*.26*windY);double y=.04+heightPhase*.59;
+   d.PushTransform(new TranslateTransform(x*w,y*h));d.PushTransform(new ScaleTransform((i%2==0?1:-1)*w*(.15+.15*p.z),h*(.13+.18*p.z)));
+   d.PushOpacity(Unit(10*Math.Min(heightPhase,1-heightPhase))*(.20+.7*cover)*(1-.77*darkness)*(1-.35*rain));d.DrawImage(i%3==0||cover<.24?Art.Wisps:Art.Cumulus,new Rect(-1.6,-.8,3.2,1.55));d.Pop();d.Pop();d.Pop();
   }
-  d.PushTransform(new ScaleTransform(w/1360,h/768));d.DrawDrawing(land);d.Pop();
+  double terrainHeight=Math.Min(h*.46,Math.Max(h*.29,w*land.Height/land.Width));
+  d.DrawImage(land,new Rect(-1,h-terrainHeight,w+2,terrainHeight+1));
   if(view==1){
-   d.DrawRectangle(water,null,new Rect(0,h*.824,w,h*.176));
+
    var body=orbit.Sun.Altitude>=0?orbit.Sun:orbit.Moon;
    if(body.Altitude>0){
-    d.PushOpacity((1-cover)*(1-fog));
+    d.PushOpacity(.64*(1-cover)*(1-fog));
     for(int i=0;i<98;i++){
      var p=particles[i];double x=(body.X+(p.x-.5)*(.03+.16*p.y)+.009*Math.Sin(p.a+t))*w;
-     d.DrawRoundedRectangle(reflection,null,new Rect(x,h*(.826+.173*p.y),w*.026*p.z,1.6),1,1);
+     d.DrawRoundedRectangle(reflection,null,new Rect(x,h-terrainHeight*.128*(1-p.y),w*.026*p.z,1.6),1,1);
     }
     d.Pop();
    }

@@ -2,7 +2,7 @@
 
 A compact Windows clock that expands into a media player, agent activity view and full-screen weather clock.
 
-[**Download the Windows installer (v1.5.0)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.5.0/Halo-Island-Setup-1.5.0.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
+[**Download the Windows installer (v1.6.0)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.6.0/Halo-Island-Setup-1.6.0.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
 
 ![Halo shows a running task, song progress and time](images/duet.png)
 
@@ -14,7 +14,15 @@ A compact Windows clock that expands into a media player, agent activity view an
 
 Designed for Windows 10 build 17763 or newer and Windows 11 with .NET Framework 4.8. Tested on Windows 11. The installers are unsigned. Check the file against [SHA256SUMS](SHA256SUMS) before installation. The original installers are free to use and share unchanged.
 
-## Live sky in 1.5.0
+## Live wallpaper and clock layout in 1.6.0
+
+Choose **Settings → Screen saver → Clock size & position**. Drag the glass clock, then scroll or press **−** and **+** to resize. Choose **Save** or press Enter. Cancel or Escape restores the previous layout. **Reset** puts the clock near the bottom at 36% width. The clock, weather and music scale together. Regular preview and idle mode still wake on input.
+
+![Clock layout editor](images/Layout.png)
+
+The four panoramic landscapes use original AI-generated artwork. Halo animates clouds, lake highlights, moon phases and changing light over the artwork. All textures are bundled with the installer.
+
+## Live sky
 
 In **Settings → Screen saver**, enter a city and click **Apply**. Open **Background & colors → Live**, then choose Hills, Lake, City or Dunes. Preview the result immediately. Dawn, Sunset, Wind and Midnight are fixed alternatives. The weather card always shows the actual city reading, even in a manual scene.
 
@@ -24,7 +32,7 @@ In **Settings → Screen saver**, enter a city and click **Apply**. Open **Backg
 
 The sky checks [Open-Meteo](https://open-meteo.com/en/docs) every 15 minutes while the screen saver runs. Rain, snow, clouds and drifting fog respond to the readings. Wind speed, gusts and direction affect motion. **Smart haze** uses a small local nearest-neighbour model with hand-authored examples to estimate visual haze from visibility, humidity, temperature and wind. It makes no forecasts.
 
-Approximate sun and moon positions and lunar phase are calculated every minute from UTC and the selected coordinates using [low-precision orbital calculations](https://stjarnhimlen.se/comp/ppcomp.html). The illustration compresses the path to fit the screen. Without city coordinates, the sky approximates daylight from the PC time zone. Weather effects expire after one hour without fresh data.
+With motion enabled, Live mode recalculates approximate sun and moon positions every second and updates lunar phase every minute using UTC and the selected coordinates using [low-precision orbital calculations](https://stjarnhimlen.se/comp/ppcomp.html). The illustration compresses the path to fit the screen. Without city coordinates, the sky approximates daylight from the PC time zone. Weather effects expire after one hour without fresh data.
 
 ## Bluetooth and updates
 
@@ -77,7 +85,7 @@ Run these commands from a Windows PowerShell terminal at the repository root. Th
 ~~~powershell
 .\build.ps1 -PublicBuild
 .\MakeInstaller.ps1
-.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.5.0.msi
+.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
 ~~~
 
 The public executable and MSI appear under **release**. Run the executable with **--test** from a separate writable folder to generate checks.txt and preview images. Approval tests exercise a temporary dummy window. A shortcut check can report false while another copy is running.
@@ -89,8 +97,8 @@ For Windows publisher signing, pass `-SigningThumbprint` to MakeInstaller.ps1 wi
 On the maintainer's signing PC, run the following after the final MSI is built.
 
 ~~~powershell
-.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.5.0.msi
-.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.5.0.msi
+.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
+.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
 ~~~
 
 Publish the MSI and matching .msi.sig together under a stable vX.Y.Z tag. The signature covers the exact filename, a line feed and the MSI bytes. The private update key stays in the maintainer's Windows user key container. Losing it requires a manually installed release with a replacement verification key. Forks should configure their own repository and key before distribution.
