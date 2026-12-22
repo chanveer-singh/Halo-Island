@@ -30,7 +30,7 @@ class Settings {
  public bool CompanionLayout=false,Activity=false;
  public bool Seconds=false,Twelve=false,AutoPet=true,Shortcut=true,Approvals=false;
  public int[] Gains=new int[5];
- public int Scene=0;
+ public int Scene=0,View=0; public bool SmartSky=true;
  public double Speed=100,Strength=80;
  public int Accent=0,DisplaySeconds=6;
  public string Screen="";
@@ -197,7 +197,7 @@ partial class Island:Window {
  reviewVersion++;page=name;Theme();body=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
  shell.Child=body;targetW= Math.Min(area.Width,name=="idle"?s.Width:name=="player"?330:name=="main"?786:name=="alert"?430:490);
  targetH=name=="idle"?56:name=="player"?488:name=="main"?136:name=="alert"?80:name=="settings"?548:name=="alerts"?480:name=="review"?398:350;
- if(name=="Screen saver"||name=="Appearance")targetH=510;
+ if(name=="Screen saver")targetH=510;if(name=="Appearance")targetH=622;
  if(name=="settings")targetH=626; if(name=="Bluetooth")targetH=408; if(name=="device"){targetH=84;targetW=390;}
  if(name=="saver"){BuildSaver();}
  else if(name=="idle"){Compact();
@@ -619,15 +619,15 @@ partial class Island:Window {
  if(page!="Screen saver"||shell.Clip!=null||Width==display.Width)throw new Exception("Screen saver preview failed");
  held=false;
  result.Add("15-minute idle threshold and wake: True");
- if(SkyChoice(0,true)!=1||SkyChoice(0,false)!=4||SkyChoice(3,true)!=2||SkyChoice(63,false)!=3||SkyChoice(73,true)!=5||SkyChoice(45,true)!=6)throw new Exception("Weather scene selection failed");
+ CheckSky();result.Add("Sun, moon and weather intelligence: True");if(SkyChoice(0,true)!=1||SkyChoice(0,false)!=4||SkyChoice(3,true)!=2||SkyChoice(63,false)!=3||SkyChoice(73,true)!=5||SkyChoice(45,true)!=6)throw new Exception("Weather scene selection failed");
  result.Add("Live scenes: True   Color themes: "+tones.Length);
  lock(log)result.AddRange(log);
  File.WriteAllLines("checks.txt",result);
  recent.Clear();message="";source="Windows";title="";by="";art=null;session=null;duration=elapsed=0;playing=false;active.Clear();agentLine="";jobs.Clear();jobs.Add(sample);approvalWindow=IntPtr.Zero;until=DateTime.MinValue;frameNumber=9;
  }catch(Exception ex){File.WriteAllText("failure.txt",ex.ToString());Environment.Exit(1);}
- SampleDevices();try{foreach(var name in new[]{"idle","main","Bluetooth","device","Updates","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal"}){
+ SampleDevices();try{foreach(var name in new[]{"idle","main","Bluetooth","device","Updates","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal","Dawn","Sunset","Wind","Midnight"}){
  bool sceneTest=Array.IndexOf(scenes,name)>0;
- if(sceneTest){s.Scene=Array.IndexOf(scenes,name);playing=true;title=FullTitle("Velvet Horizon — Juniper Lane · Extended studio version   "+new string('a',105)+" · End");s.Speed=100;s.Strength=80;}
+ if(sceneTest){s.View=name=="Dawn"||name=="Stars"?1:name=="Sunset"||name=="Rain"?2:name=="Wind"||name=="Midnight"?3:0;s.Scene=Array.IndexOf(scenes,name);playing=true;title=FullTitle("Velvet Horizon — Juniper Lane · Extended studio version   "+new string('a',105)+" · End");s.Speed=100;s.Strength=80;}
  if(name=="clock"){playing=false;approvalWindow=IntPtr.Zero;jobs.Clear();until=DateTime.MinValue;}
  if(name=="review")approvalWindow=pending==null?IntPtr.Zero:pending.Window;if(name=="duet"||name=="song"||name=="player"){approvalWindow=IntPtr.Zero;title="Velvet Horizon";by="Juniper Lane";media="Spotify";playing=true;level=.95;phase=4.2;elapsed=158;duration=232;allowShuffle=allowRepeat=true;if(name!="duet")jobs.Clear();}
  if(name=="duet"||name=="song"){
@@ -650,7 +650,7 @@ partial class Island:Window {
  if(s.Gains==null||s.Gains.Length!=5||s.Gains.Any(g=>g>9||g< -9))s.Gains=new int[5];
  s.AwayMinutes=(int)Clamp(s.AwayMinutes,1,120);
  s.WeatherCity=Clean(s.WeatherCity);
- s.Scene=(int)Clamp(s.Scene,0,scenes.Length-1);s.Speed=Clamp(s.Speed,0,200);s.Strength=Clamp(s.Strength,10,100);
+ s.View=(int)Clamp(s.View,0,3);s.Scene=(int)Clamp(s.Scene,0,scenes.Length-1);s.Speed=Clamp(s.Speed,0,200);s.Strength=Clamp(s.Strength,10,100);
  s.Accent=(int)Clamp(s.Accent,0,tones.Length-1);s.DisplaySeconds=(int)Clamp(s.DisplaySeconds,3,20);
  if(!s.CompanionLayout){s.CompanionLayout=true;s.AutoPet=true;if(s.Width==238)s.Width=312;}
  s.Width=Clamp(s.Width,164,480);s.X=Clamp(s.X,0,1);s.Y=Clamp(s.Y,0,1);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -12,7 +12,7 @@ using System.Windows.Media;
 partial class Island {
  class Forecast {
   public string Query,City,Summary;
-  public double Degrees;
+  public double Degrees,Latitude,Longitude,Wind,Gust,Bearing,Cover,Humidity,Precip,Visibility=20000; public bool Coordinates;
   public DateTime Updated;
   public int Code;
   public bool Day;
@@ -20,7 +20,7 @@ partial class Island {
  Forecast forecast;
  DateTime retryWeather;
  string weatherError="",loadingCity="";
- TextBlock temperature,conditions,location,weatherStatus,weatherSymbol;
+ TextBlock skyReading,temperature,conditions,location,weatherStatus,weatherSymbol;
  TextBox cityInput;
  static Dictionary<string,object> FetchWeatherJson(string url){
   var req=(HttpWebRequest)WebRequest.Create(url);
@@ -52,11 +52,14 @@ partial class Island {
   if(matches==null||matches.Count==0)throw new InvalidDataException();
   var place=(Dictionary<string,object>)matches[0];
   string coords="latitude="+Convert.ToDouble(place["latitude"]).ToString("0.000",CultureInfo.InvariantCulture)+"&longitude="+Convert.ToDouble(place["longitude"]).ToString("0.000",CultureInfo.InvariantCulture);
-  var result=FetchWeatherJson("https://api.open-meteo.com/v1/forecast?"+coords+"&current=temperature_2m,weather_code,is_day");
+  var result=FetchWeatherJson("https://api.open-meteo.com/v1/forecast?"+coords+"&current=temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,cloud_cover,relative_humidity_2m,precipitation,visibility");
   var now=(Dictionary<string,object>)result["current"];
   if(now["temperature_2m"]==null||now["weather_code"]==null)throw new IOException();
   int code=Convert.ToInt32(now["weather_code"]);
-  return new Forecast{Query=city,City=Clean(place["name"]+", "+place["country_code"]),Degrees=Convert.ToDouble(now["temperature_2m"]),Day=Convert.ToInt32(now["is_day"])==1,Code=code,Summary=WeatherName(code),Updated=DateTime.UtcNow};
+  Func<string,double,double> get=(key,fallback)=>now.ContainsKey(key)&&now[key]!=null?Convert.ToDouble(now[key]):fallback;
+  return new Forecast{Coordinates=true,Latitude=Convert.ToDouble(place["latitude"]),Longitude=Convert.ToDouble(place["longitude"]),
+   Wind=get("wind_speed_10m",0),Gust=get("wind_gusts_10m",0),Bearing=get("wind_direction_10m",270),Cover=get("cloud_cover",code>=3?90:code*27),
+   Humidity=get("relative_humidity_2m",50),Precip=get("precipitation",0),Visibility=get("visibility",20000),Query=city,City=Clean(place["name"]+", "+place["country_code"]),Degrees=Convert.ToDouble(now["temperature_2m"]),Day=Convert.ToInt32(now["is_day"])==1,Code=code,Summary=WeatherName(code),Updated=DateTime.UtcNow};
  }
  string Degrees(Forecast f){
   return Math.Round(s.Fahrenheit?f.Degrees*1.8+32:f.Degrees).ToString("0")+(s.Fahrenheit?"°F":"°C");
@@ -86,10 +89,11 @@ partial class Island {
    weatherStatus.Text=good?f.City+"   ·   "+Degrees(f)+"   ·   "+f.Summary:status=="Set city"?"Enter a city to show weather.":status;
   if(page!="saver"||temperature==null)return;
   SetSky();
+    skyReading.Text=good&&f.Coordinates?(f.Visibility<3000?"Visibility  "+(f.Visibility/1000).ToString("0.0")+" km":"Wind  "+f.Wind.ToString("0")+" km/h"):"";
   location.Text=good?f.City:status;
   temperature.Text=good?Degrees(f):"—";
   conditions.Text=good?(weatherError!=""?"Last known":f.Summary):s.WeatherCity==""?"In Settings":"Weather";
-  weatherSymbol.Text=!good?"☁":f.Code<=1?(f.Day?"☀":"☾"):f.Code<=48?"☁":f.Code>=95?"ϟ":f.Code>=71&&f.Code<=77||f.Code>=85?"❄":"☂";
+  bool daylight=good&&f.Coordinates?Daylight.At(DateTime.UtcNow,f.Latitude,f.Longitude).Sun.Altitude>-.83:good&&f.Day;weatherSymbol.Text=!good?"☁":f.Code<=1?(daylight?"☀":"☾"):f.Code<=48?"☁":f.Code>=95?"ϟ":f.Code>=71&&f.Code<=77||f.Code>=85?"❄":"☂";
  }
  void AddWeather(StackPanel panel){
   var card=new StackPanel{Width=105,VerticalAlignment=VerticalAlignment.Center};

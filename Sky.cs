@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,7 +9,7 @@ partial class Island {
  static readonly string[] tones={"Mint","Iris","Apricot","Rose","Ocean","Citrus","Lilac","Cherry","Ice","Normal"};
  static readonly string[] bright={"#7FEDCC","#B8BFFF","#FFBB84","#FFA6D1","#62C5FF","#D8F47C","#D7AAFF","#FF918C","#94EEFF","#F5F7FF"};
  static readonly string[] deep={"#006E60","#4353A8","#974B1B","#A03773","#0065A3","#516B09","#743AAB","#AD2937","#006378","#262937"};
- static readonly string[] scenes={"Live","Sunny","Clouds","Rain","Stars","Snow","Mist","Normal"};
+ static readonly string[] scenes={"Live","Sunny","Clouds","Rain","Stars","Snow","Mist","Normal","Dawn","Sunset","Wind","Midnight"};
  Sky sky;
  static Color Blend(Color a,Color b,double k){
   return Color.FromRgb((byte)(a.R+(b.R-a.R)*k),(byte)(a.G+(b.G-a.G)*k),(byte)(a.B+(b.B-a.B)*k));
@@ -36,7 +36,13 @@ partial class Island {
    if(n%4==0){row=Row();panel.Children.Add(row);}
    row.Children.Add(Click(scenes[n],()=>{s.Scene=index;Refresh();},105,"",s.Scene==n));
   }
-  var hint=T("Live follows the current weather and daylight. Normal uses a still background.",12,false,dim);
+  var views=new[]{"Hills","Lake","City","Dunes"};
+  panel.Children.Add(T("Landscape",14,true));row=Row();panel.Children.Add(row);
+  for(int i=0;i<4;i++){int index=i;row.Children.Add(Click(views[i],()=>{s.View=index;Refresh();},105,"",s.View==index));}
+  row=Row();panel.Children.Add(row);
+  row.Children.Add(Click("Smart haze   ·   "+(s.SmartSky?"On":"Off"),()=>{s.SmartSky=!s.SmartSky;Refresh();},154,"Estimate haze from local weather in Live mode",s.SmartSky));
+  Gap(row,8);row.Children.Add(T("Live follows your city’s sky and wind.",12,false,dim));
+  var hint=T("Normal uses a still background. Mist previews dense fog.",12,false,dim);
   hint.TextWrapping=TextWrapping.Wrap;panel.Children.Add(hint);
   Action<string,double,double,double,Action<double>> control=(name,low,high,value,store)=>{
    var l=T("",13,true);l.Margin=new Thickness(0,10,0,1);
@@ -52,7 +58,7 @@ partial class Island {
   var footer=Row();footer.Margin=new Thickness(0,15,0,0);panel.Children.Add(footer);
   var p=new Button{Content="Preview",Width=148,Height=33,Background=accent,Foreground=light?Brushes.White:B("#111727"),BorderThickness=new Thickness(0),Cursor=Cursors.Hand};
   p.Click+=delegate{Save();uint stamp;if(InputTime(out stamp))StartAway(stamp,true);};footer.Children.Add(p);
-  footer.Children.Add(Click("Reset appearance",()=>{s.Scene=0;s.Speed=100;s.Strength=80;s.Accent=9;Refresh();},170));
+  footer.Children.Add(Click("Reset appearance",()=>{s.Scene=0;s.View=0;s.SmartSky=true;s.Speed=100;s.Strength=80;s.Accent=9;Refresh();},170));
  }
  static int SkyChoice(int code,bool day){
   if(code==45||code==48)return 6;
@@ -62,13 +68,37 @@ partial class Island {
   if(!day)return 4;
   return code==2?2:1;
  }
+ void CheckSky(){
+  var utc=new DateTime(2026,3,20,12,0,0,DateTimeKind.Utc);
+  var noon=Daylight.At(utc,0,0);var morning=Daylight.At(utc.AddHours(-5),0,0);
+  var evening=Daylight.At(utc.AddHours(5),0,0);
+  if(noon.Sun.Altitude<85||morning.Sun.X>=noon.Sun.X||evening.Sun.X<=noon.Sun.X||
+     Daylight.At(utc.AddHours(12),0,0).Sun.Altitude>-85||
+     Math.Abs(morning.Moon.X-evening.Moon.X)<.1||
+     Atmosphere.Haze(300,97,6,3)<.75||Atmosphere.Haze(18000,35,27,15)>.05)throw new Exception("Sky projection or haze failed");
+ }
  void SetSky(){
   if(page!="saver"||sky==null)return;
-  bool fresh=forecast!=null&&forecast.Query==s.WeatherCity&&DateTime.UtcNow-forecast.Updated<TimeSpan.FromHours(1);
-  bool day=fresh?forecast.Day:DateTime.Now.Hour>=6&&DateTime.Now.Hour<18;
-  int code=fresh?forecast.Code:0;
-  int choice=s.Scene==0?SkyChoice(code,day):s.Scene;
-  sky.Configure(choice,s.Scene==0?!day:choice==4,s.Scene==0&&code==2,s.Speed/100,s.Strength/100,light);
+  var f=forecast;
+  bool live=s.Scene==0,known=f!=null&&f.Query==s.WeatherCity&&f.Coordinates;
+  bool fresh=live&&f!=null&&f.Query==s.WeatherCity&&DateTime.UtcNow-f.Updated<TimeSpan.FromHours(1);
+  var utc=DateTime.UtcNow;
+  var planets=known?Daylight.At(utc,f.Latitude,f.Longitude):Daylight.At(utc,0,TimeZoneInfo.Local.GetUtcOffset(utc).TotalHours*15);
+  double alt=planets.Sun.Altitude;
+  int code=fresh?f.Code:0;
+  int choice=live?SkyChoice(code,alt>=-.83):s.Scene;
+  if(!live){
+   alt=choice==4||choice==11?-32:choice==8||choice==9?4:38;
+   planets.Sun=new Daylight.Body{Altitude=alt,X=choice==8?.11:.89};
+   planets.Moon=new Daylight.Body{Altitude=alt<0?40:-40,X=choice==11?.12:.88};
+   planets.Phase=choice==11?174:61;
+  }
+  double fog=choice==6?.92:fresh&&s.SmartSky?Atmosphere.Haze(f.Visibility,f.Humidity,f.Degrees,f.Wind):0;
+  double wind=fresh?f.Wind:choice==10?38:7;
+  double coverage=fresh?f.Cover/100:choice==1||choice==4?.06:choice==8||choice==9?.2:choice==11?0:.76;
+  if(fresh&&f.Precip>.01&&choice!=5&&choice!=6)choice=3;
+  double rain=choice==3?(fresh?Math.Min(1,.17+Math.Sqrt(Math.Max(0,f.Precip))*.55+(code>=95?.35:0)):.84):0;
+  sky.Configure(choice,planets,s.View,coverage,wind,fresh?f.Bearing:270,fresh?f.Gust:wind*1.6,fog,rain,s.Speed/100,s.Strength/100,light);
  }
 }
 
@@ -78,7 +108,7 @@ class Sky:FrameworkElement {
  readonly Stopwatch clock=Stopwatch.StartNew();
  readonly ImageSource[] clouds=new ImageSource[4];
  DrawingGroup land;
- int mode=-1;bool night,partial,light;
+ int mode=-1;bool night,light;
  double speed,strength,t,last;
  Brush skyBrush,shade,halo,sun;
  readonly Brush[] stars=new Brush[16];
@@ -102,7 +132,7 @@ class Sky:FrameworkElement {
   var cloud=new DrawingVisual();var r=new Random(seed);
   using(var d=cloud.RenderOpen()){
    d.PushTransform(new TranslateTransform(320,160));d.PushTransform(new ScaleTransform(200,200));
-   var fog=Glow(color,.26);
+   var fog=Glow(color,.34);
    for(int i=0;i<75;i++){
     double x=r.NextDouble()*2-1,y=(r.NextDouble()-.5)*.18-.18*(1-x*x);
     double size=.14+r.NextDouble()*.24;
@@ -138,16 +168,89 @@ class Sky:FrameworkElement {
   }
   g.Freeze();return g;
  }
- public void Configure(int scene,bool dark,bool wisps,double pace,double density,bool pale){
-  if(scene==mode&&dark==night&&wisps==partial&&light==pale&&speed==pace&&strength==density)return;
-  night=dark;mode=scene;partial=wisps;light=pale;speed=pace;strength=density;
-  string[] pair=night?new[]{"#030822","#4052A2"}:mode==1?new[]{"#1762A2","#FFD8A0"}:mode==2?new[]{"#244874","#92CBE3"}:mode==3?new[]{"#101D36","#5A7C9A"}:mode==5?new[]{"#344D76","#C6DBE9"}:new[]{"#506680","#BDCACB"};
-  skyBrush=new LinearGradientBrush(RGB(pair[0]),RGB(pair[1]),90);
+ static double Unit(double x){return Math.Max(0,Math.Min(1,x));}
+ static Color Mix(Color a,Color b,double t){
+  t=Unit(t);return Color.FromRgb((byte)(a.R+(b.R-a.R)*t),(byte)(a.G+(b.G-a.G)*t),(byte)(a.B+(b.B-a.B)*t));
+ }
+ static DrawingGroup Horizon(int view,bool dark,bool clear){
+  if(view==0)return Landscape(dark,clear);
+  var g=new DrawingGroup();var rnd=new Random(913);
+  using(var d=g.Open()){
+   if(view==2){
+    for(int layer=0;layer<3;layer++){
+     var b=Paint(RGB(dark?new[]{"#25304D","#161E38","#090E21"}[layer]:new[]{"#695F80","#363D5B","#16233D"}[layer]),.94);
+     var window=Paint(RGB(dark?"#FFDB94":"#FFDBC0"),dark?.85:.42);
+     for(int x=-3;x<1360;){
+      int width=rnd.Next(22,77),y=rnd.Next(572,690)+layer*36;
+      if(x>330&&x<1040)y+=44;
+      d.DrawRectangle(b,null,new Rect(x,y,width,810-y));
+      if(rnd.Next(4)==1)d.DrawRectangle(b,null,new Rect(x+width*.4,y-17,3,18));
+      for(int u=x+5;u<x+width-5;u+=9)for(int v=y+9;v<768;v+=12)
+       if(rnd.NextDouble()<(dark?.31:.13))d.DrawRectangle(window,null,new Rect(u,v,4,6));
+      x+=width+rnd.Next(0,4);
+     }
+    }
+   }else{
+    for(int layer=0;layer<4;layer++){
+     var path=new StreamGeometry();
+     using(var c=path.Open()){
+      c.BeginFigure(new Point(0,780),true,true);
+      for(int x=0;x<=1360;x+=4){
+       double y=600+layer*39+Math.Sin(x*.005+layer*2.2)*38+Math.Cos(x*.009+layer)*10;
+       if(view==1)y+=rnd.NextDouble()*6-60*Math.Pow(Math.Cos(x*Math.PI/1360),4);
+       c.LineTo(new Point(x,y),true,false);
+      }
+      c.LineTo(new Point(1360,780),true,false);
+     }
+     var colors=dark?new[]{"#364673","#202F51","#19253F","#0B152E"}:view==1?new[]{"#678699","#486B86","#244761","#102941"}:new[]{"#DEAD7D","#BB7756","#884347","#4D2A42"};
+     d.DrawGeometry(Paint(RGB(colors[layer]),.96),null,path);
+    }
+   }
+  }
+  g.Freeze();return g;
+ }
+ Daylight orbit;
+ int view=-1;
+ double cover,wind,windX,windY,gust,fog,rain,darkness,dusk;
+ Brush moon,moonShade,water,mist,reflection;
+ Geometry phaseShape;
+ static StreamGeometry LunarShape(double phase){
+  var g=new StreamGeometry();double k=Math.Cos(phase*Math.PI/180),sign=phase<=180?1:-1;
+  using(var c=g.Open()){
+   c.BeginFigure(new Point(0,-1),true,true);
+   for(int i=0;i<=60;i++){double a=i*Math.PI/60;c.LineTo(new Point(sign*Math.Sin(a),-Math.Cos(a)),true,false);}
+   for(int i=60;i>=0;i--){double a=i*Math.PI/60;c.LineTo(new Point(sign*k*Math.Sin(a),-Math.Cos(a)),true,false);}
+  }
+  g.Freeze();return g;
+ }
+ public void Configure(int scene,Daylight bodies,int landscape,double cloudsFraction,double velocity,double bearing,double peak,double haze,double wet,double pace,double density,bool pale){
+  double altitude=bodies.Sun.Altitude;
+  bool dark=altitude< -4;
+  bool rebuild=mode!=scene||dark!=night||view!=landscape;
+  night=dark;mode=scene;light=pale;speed=pace;strength=density;view=landscape;orbit=bodies;
+  cover=Unit(cloudsFraction);fog=Unit(haze);rain=Unit(wet);
+  wind=Math.Min(90,Math.Max(0,velocity));gust=Math.Min(50,Math.Max(0,peak-wind));
+  windX=-Math.Sin(bearing*Math.PI/180);windY=Math.Cos(bearing*Math.PI/180);
+  darkness=Unit((5-altitude)/14);
+  dusk=Unit(1-Math.Abs(altitude-1)/12)*(1-.64*cover);
+  double grey=Unit(cover*.72+rain*.48+fog*.46);
+  Color top=Mix(Mix(RGB("#116CCA"),RGB("#495F78"),grey),RGB("#030823"),darkness);
+  Color mid=Mix(Mix(RGB("#67C5FF"),RGB("#98A9B9"),grey),RGB("#1B2961"),darkness);
+  Color low=Mix(Mix(RGB("#FFEDCC"),RGB("#CDDAE2"),grey),RGB("#465398"),darkness);
+  top=Mix(top,RGB("#463684"),dusk);mid=Mix(mid,RGB("#F47B87"),dusk);low=Mix(low,RGB("#FFC267"),dusk);
+  var backdrop=new LinearGradientBrush(top,low,90);
+  backdrop.GradientStops.Add(new GradientStop(mid,.48));skyBrush=backdrop;
   var veil=light?RGB("#F5F8FF"):RGB("#050B1F");
-  shade=new RadialGradientBrush(veil,Color.FromArgb(0,veil.R,veil.G,veil.B)){RadiusX=.68,RadiusY=.62,Opacity=light?.95:night?.62:.82};
-  sun=Paint(RGB(night?"#EDF6FF":"#FFF8CF"),.98);halo=Glow(RGB(night?"#9DDFFF":"#FFE390"),.85);
-  land=Landscape(night,mode==1);
-  if(mode!=7&&(mode!=4||partial))for(int i=0;i<4;i++)clouds[i]=Cloud(23+i,RGB(night?"#7284B4":mode==3?"#758FA8":"#FAFCFF"));
+  shade=new RadialGradientBrush(veil,Color.FromArgb(0,veil.R,veil.G,veil.B)){RadiusX=.44,RadiusY=.39,Opacity=light?.48:night?.36:.42};
+  sun=Paint(RGB("#FFF6D6"),1);halo=Glow(RGB("#FFDA89"),.88);
+  moon=Paint(RGB("#F1F6FF"),1);moonShade=Paint(RGB("#505E89"),.64);phaseShape=LunarShape(orbit.Phase);
+  mist=Paint(Mix(mid,low,.45),.6);
+  water=new LinearGradientBrush(Mix(low,mid,.56),Mix(top,RGB("#08192E"),.62),90);
+  reflection=Paint(RGB(altitude<0?"#C2E1FF":"#FFE7B2"),.43);
+  if(rebuild){
+   land=Horizon(view,night,mode==1);
+   if(mode!=7)for(int i=0;i<4;i++)clouds[i]=Cloud(23+i,RGB(night?"#697EA9":mode==3?"#77899C":"#FFF9F1"));
+  }
   InvalidateVisual();
  }
  public void Frame(){
@@ -157,48 +260,88 @@ class Sky:FrameworkElement {
   last=now;t=now*speed;InvalidateVisual();
  }
  static double Wrap(double x){return x-Math.Floor(x);}
+ void DrawBody(DrawingContext d,Daylight.Body body,bool lunar,double w,double h){
+  if(body.Altitude<-.84)return;
+  double visible=Unit(1-cover*cover*.89-fog*.65-rain*.55)*(lunar?(.35+.65*darkness):1);
+  if(visible<.02)return;
+  double arc=Math.Sqrt(Unit(1-Math.Pow((body.X-.5)/.421,2)));
+  double y=.786-.69*Math.Pow(Unit((body.Altitude+1)/91),.39);
+  y-=Math.Min(.21,Math.Max(0,y-.11))*arc*Unit(body.Altitude/16);
+  var p=new Point(body.X*w,y*h);double r=Math.Min(w,h)*(lunar?.046:.056);
+  d.PushOpacity(visible);
+  if(lunar){
+   d.DrawEllipse(Glow(RGB("#B4D6FF"),.22*(1-Math.Cos(orbit.Phase*Math.PI/180))),null,p,4*r,4*r);
+   d.DrawEllipse(moonShade,null,p,r,r);
+   d.PushTransform(new TranslateTransform(p.X,p.Y));d.PushTransform(new ScaleTransform(r,r));
+   d.DrawGeometry(moon,null,phaseShape);d.Pop();d.Pop();
+  }else{
+   d.DrawEllipse(halo,null,p,r*6,r*6);
+   d.DrawEllipse(sun,null,p,r,r);
+  }
+  d.Pop();
+ }
  protected override void OnRender(DrawingContext d){
   if(mode<1||mode==7||ActualWidth<=0||ActualHeight<=0)return;
   double w=ActualWidth,h=ActualHeight;
   d.PushOpacity(strength);d.DrawRectangle(skyBrush,null,new Rect(0,0,w,h));
-  if(night){
-   d.PushTransform(new RotateTransform(-28,w*.5,h*.5));d.DrawEllipse(Glow(RGB("#9666F0"),.32),null,new Point(w*.55,h*.49),w*.7,h*.3);d.Pop();
-   int count=mode==4?510:100;
-   for(int i=0;i<count;i++){
-    Dot p=particles[i];double x=Wrap(p.x+t*.00045)*w,y=p.y*h*.88;
+  if(darkness>.05&&cover<.96){
+   d.PushOpacity(darkness*(1-cover)*(1-fog));
+   d.PushTransform(new RotateTransform(-28,w*.5,h*.5));d.DrawEllipse(Glow(RGB("#9666F0"),.3),null,new Point(w*.55,h*.49),w*.7,h*.3);d.Pop();
+   for(int i=0;i<500;i++){
+    Dot p=particles[i];double x=Wrap(p.x+t*.00012)*w,y=p.y*h*.88;
     double radius=.34+p.z*p.z*1.4;
     var b=stars[(int)(8+6.5*Math.Sin(t*(.7+p.z)+p.a))];
     d.DrawEllipse(b,null,new Point(x,y),radius,radius);
     if(i%27==0){d.DrawEllipse(b,null,new Point(x,y),.5,4);d.DrawEllipse(b,null,new Point(x,y),3,.5);}
    }
-   double trail=Wrap(t/16+.12)*16;
-   if(trail<1.1){double x=w*(.35+trail*.31),y=h*(.03+trail*.18);d.PushOpacity(Math.Sin(trail*Math.PI/1.1));d.DrawLine(drops[7],new Point(x-w*.09,y-h*.052),new Point(x,y));d.DrawEllipse(Brushes.White,null,new Point(x,y),2,2);d.Pop();}
+   d.Pop();
   }
-  if(mode==1||mode==4){
-   var pos=new Point(w*.845,h*(.133+.007*Math.Sin(t*.24)));double r=Math.Min(w,h)*.053;
-   d.DrawEllipse(halo,null,pos,r*5,r*5);
-   if(!night){
-    d.PushTransform(new RotateTransform(t*1.1,pos.X,pos.Y));
-    for(int i=0;i<16;i++){
-     d.PushTransform(new RotateTransform(i*22.5,pos.X,pos.Y));d.PushOpacity(.15);d.DrawEllipse(halo,null,new Point(pos.X+r*3,pos.Y),r*3,r*.25);d.Pop();d.Pop();
-    }d.Pop();
-   }
-   d.DrawEllipse(sun,null,pos,r,r);
-   if(night)d.DrawEllipse(Paint(RGB("#23315E"),.98),null,new Point(pos.X+r*.45,pos.Y-r*.29),r*.94,r*.94);
-  }
-  int layers=mode==4&&!partial?0:mode==1?5:mode==6?18:12;
+  DrawBody(d,orbit.Moon,true,w,h);DrawBody(d,orbit.Sun,false,w,h);
+  double travel=(wind*t+.4*gust*(t-Math.Sin(t*.52)/.52))*.00055;
+  double side=windX*(wind+.5*gust*(1-Math.Cos(t*.52)));
+  int layers=(int)Math.Round(16*cover);
   for(int i=0;i<layers;i++){
-   var p=particles[i+21];double x=Wrap(p.x+t*(.002+.004*p.z))*1.9-.45;
-   double y=mode==6?.26+.72*p.y:mode==1?.6+p.y*.3:p.y*.9;
-   d.PushTransform(new TranslateTransform(x*w,y*h));d.PushTransform(new ScaleTransform(w*(.2+.19*p.z),h*(mode==6?.22:.47)));
-   d.PushOpacity(mode==1?.48:night?.38:.72);d.DrawImage(clouds[i%4],new Rect(-1.6,-.8,3.2,1.3));d.Pop();d.Pop();d.Pop();
+   var p=particles[i+21];double drift=travel*(.5+p.z);
+   double x=Wrap(p.x+drift*windX)*2.1-.55;
+   double y=.04+Wrap(p.y+drift*.4*windY)*.7;
+   d.PushTransform(new TranslateTransform(x*w,y*h));d.PushTransform(new ScaleTransform(w*(.2+.19*p.z),h*.42));
+   d.PushOpacity((.26+.57*cover)*(night?.65:1));d.DrawImage(clouds[i%4],new Rect(-1.6,-.8,3.2,1.3));d.Pop();d.Pop();d.Pop();
   }
   d.PushTransform(new ScaleTransform(w/1360,h/768));d.DrawDrawing(land);d.Pop();
+  if(view==1){
+   d.DrawRectangle(water,null,new Rect(0,h*.824,w,h*.176));
+   var body=orbit.Sun.Altitude>=0?orbit.Sun:orbit.Moon;
+   if(body.Altitude>0){
+    d.PushOpacity((1-cover)*(1-fog));
+    for(int i=0;i<98;i++){
+     var p=particles[i];double x=(body.X+(p.x-.5)*(.03+.16*p.y)+.009*Math.Sin(p.a+t))*w;
+     d.DrawRoundedRectangle(reflection,null,new Rect(x,h*(.826+.173*p.y),w*.026*p.z,1.6),1,1);
+    }
+    d.Pop();
+   }
+  }
+  if(fog>.04){
+   d.PushOpacity(fog);d.DrawRectangle(mist,null,new Rect(0,0,w,h));
+   for(int i=0;i<14;i++){
+    var p=particles[i+40];double x=Wrap(p.x+t*.003+travel*windX*.48)*2-.5;
+    d.DrawImage(clouds[i%4],new Rect((x-.75)*w,(.43+.58*p.y)*h,w*1.5,h*.26));
+   }
+   d.Pop();
+  }
+  if(wind>=20){
+   d.PushOpacity(Unit((wind-18)/32)*.46);
+   for(int i=0;i<40;i++){
+    var p=particles[i];double x=Wrap(p.x+travel*windX*3)*w,y=h*(.12+.86*p.y)+8*Math.Sin(t+p.a);
+    d.DrawLine(drops[4],new Point(x,y),new Point(x-w*.075*p.z*windX,y+3*Math.Sin(t+p.a)));
+   }
+   d.Pop();
+  }
   if(mode==3||mode==5){
-   for(int i=0;i<(mode==3?425:245);i++){
+   double slant=Math.Max(-.85,Math.Min(.85,side*.018));
+   for(int i=0;i<(mode==3?60+450*rain:245);i++){
     var p=particles[i];double y=Wrap(p.y+t*(mode==3?.69+p.z*.65:.032+p.z*.101))*(h+36)-18;
-    double x=Wrap(p.x-y*.13/w+(mode==5?.018*Math.Sin(t*.7+p.a):0))*w;
-    if(mode==3){double len=7+20*p.z;d.DrawLine(drops[(int)(p.z*8)],new Point(x,y),new Point(x-len*.13,y+len));}
+    double x=Wrap(p.x+travel*windX+y*slant/w+(mode==5?.018*Math.Sin(t*.7+p.a):0))*w;
+    if(mode==3){double len=7+20*p.z;d.DrawLine(drops[(int)(p.z*8)],new Point(x,y),new Point(x+len*slant,y+len));}
     else{double rad=1+p.z*2.4;d.DrawEllipse(stars[5+(int)(p.z*11)],null,new Point(x,y),rad,rad);}
    }
   }

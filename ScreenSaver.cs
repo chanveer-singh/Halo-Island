@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -94,7 +94,7 @@ partial class Island {
   Width=targetW;Height=targetH;Left=display.Left;Top=display.Top;
   body.Width=420;
   var header=Row();body.Children.Add(header);
-  dayLabel=T("",14,true,dim);dayLabel.Width=351;header.Children.Add(dayLabel);
+  dayLabel=T("",14,true,dim);dayLabel.Width=231;header.Children.Add(dayLabel);skyReading=T("",11,true,dim);skyReading.Width=121;skyReading.TextAlignment=TextAlignment.Right;header.Children.Add(skyReading);
   meridian=T("",12,true,accent);meridian.Width=59;meridian.TextAlignment=TextAlignment.Right;header.Children.Add(meridian);
   var line=Row();line.Margin=new Thickness(0,12,0,0);body.Children.Add(line);
   digits=new FlipLeaf[4];
@@ -119,7 +119,10 @@ partial class Island {
   shownSecond=-1;
   shell.Child=null;
   var layers=new Grid();sky=new Sky();layers.Children.Add(sky);SetSky();
-  layers.Children.Add(new Viewbox{Child=body,Width=Math.Min(targetW*.76,targetH*1.42),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
+  var glass=new Border{Child=body,CornerRadius=new CornerRadius(23),Padding=new Thickness(21,16,16,19),
+   Background=new SolidColorBrush(light?Color.FromArgb(192,249,252,255):Color.FromArgb(158,9,16,34)),
+   BorderBrush=new SolidColorBrush(Color.FromArgb(52,255,255,255)),BorderThickness=new Thickness(.7)};
+  layers.Children.Add(new Viewbox{Child=glass,Width=Math.Min(targetW*.61,targetH*1.14),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center});
   shell.Child=layers;
   SetClock(DateTime.Now);SyncSaver();
  }
@@ -135,7 +138,7 @@ partial class Island {
   long second=now.Ticks/TimeSpan.TicksPerMinute;
   if(second==shownSecond)return;
   bool animate=second==shownSecond+1&&SystemParameters.ClientAreaAnimation;
-  shownSecond=second;
+  shownSecond=second;PaintWeather();
   dayLabel.Text=now.ToString("dddd, MMMM d");
   meridian.Text=s.Twelve?now.ToString("tt",CultureInfo.InvariantCulture):"";
   string text=now.ToString(s.Twelve?"hhmm":"HHmm",CultureInfo.InvariantCulture);
