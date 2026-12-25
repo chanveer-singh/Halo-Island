@@ -2,7 +2,7 @@
 
 A compact Windows clock that expands into a media player, agent activity view and full-screen weather clock.
 
-[**Download the Windows installer (v1.6.0)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.6.0/Halo-Island-Setup-1.6.0.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
+[**Download the Windows installer (v1.7.0)**](https://github.com/chanveer-singh/Halo-Island/releases/download/v1.7.0/Halo-Island-Setup-1.7.0.msi) · [All installers](https://github.com/chanveer-singh/Halo-Island/releases) · [Checksums](SHA256SUMS)
 
 ![Halo shows a running task, song progress and time](images/duet.png)
 
@@ -13,6 +13,15 @@ A compact Windows clock that expands into a media player, agent activity view an
 3. Open **Halo Island** from Start. Hover to expand and right-click for Settings.
 
 Designed for Windows 10 build 17763 or newer and Windows 11 with .NET Framework 4.8. Tested on Windows 11. The installers are unsigned. Check the file against [SHA256SUMS](SHA256SUMS) before installation. The original installers are free to use and share unchanged.
+
+## Multiple players and playlists in 1.7.0
+
+Open **Player** from the expanded island. Drag the artwork sideways, scroll on it, use the arrows or choose a row. The row buttons play or pause individual sessions without changing the main selection. Windows decides which sessions and controls are available. Browsers may combine multiple tabs into one session. The wave shows combined output.
+
+Select **+** under the cover to save the selected track. Choose Favorites or type a playlist name and click **Add track**. Halo stores title, artist and app locally in %LOCALAPPDATA%\HaloIsland\playlists.json. The Spotify and YouTube buttons send the title and artist to the selected search service only when clicked. Lists do not sync to streaming accounts or store audio.
+
+![Three sample media sessions](images/player.png)
+![Local playlist](images/Playlists.png)
 
 ## Live wallpaper and clock layout in 1.6.0
 
@@ -85,7 +94,7 @@ Run these commands from a Windows PowerShell terminal at the repository root. Th
 ~~~powershell
 .\build.ps1 -PublicBuild
 .\MakeInstaller.ps1
-.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
+.\Test-Release.ps1 -Installer .\release\Halo-Island-Setup-1.7.0.msi
 ~~~
 
 The public executable and MSI appear under **release**. Run the executable with **--test** from a separate writable folder to generate checks.txt and preview images. Approval tests exercise a temporary dummy window. A shortcut check can report false while another copy is running.
@@ -97,8 +106,8 @@ For Windows publisher signing, pass `-SigningThumbprint` to MakeInstaller.ps1 wi
 On the maintainer's signing PC, run the following after the final MSI is built.
 
 ~~~powershell
-.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
-.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.6.0.msi
+.\Sign-Update.ps1 -Installer .\release\Halo-Island-Setup-1.7.0.msi
+.\Test-Update.ps1 -Installer .\release\Halo-Island-Setup-1.7.0.msi
 ~~~
 
 Publish the MSI and matching .msi.sig together under a stable vX.Y.Z tag. The signature covers the exact filename, a line feed and the MSI bytes. The private update key stays in the maintainer's Windows user key container. Losing it requires a manually installed release with a replacement verification key. Forks should configure their own repository and key before distribution.

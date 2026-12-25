@@ -55,12 +55,12 @@ partial class Island:Window {
  string title="",by="",agentLine="",message="",source="Windows",access="Visible banners",media="Waiting",page="idle";
  bool light,held,drag,resize,playing,busy,scanning,locked,testing;
  double targetW,targetH,startW,startX,startY,origLeft,origTop,scale=1,elapsed,duration;
- DateTime until,away,inside,lastMedia;
+ DateTime until,away,inside;
  Rect area;
  Session session;
  GlobalSystemMediaTransportControlsSessionManager manager;
  List<string> active=new List<string>();
- string selected="";
+
  Wave wave;
 
  IntPtr handle;
@@ -198,7 +198,7 @@ partial class Island:Window {
  shell.Child=body;targetW= Math.Min(area.Width,name=="idle"?s.Width:name=="player"?330:name=="main"?786:name=="alert"?430:490);
  targetH=name=="idle"?56:name=="player"?488:name=="main"?136:name=="alert"?80:name=="settings"?548:name=="alerts"?480:name=="review"?398:350;
  if(name=="Screen saver")targetH=510;if(name=="Appearance")targetH=622;
- if(name=="settings")targetH=626; if(name=="Bluetooth")targetH=408; if(name=="device"){targetH=84;targetW=390;}
+ if(name=="Playlists")targetH=470;if(name=="settings")targetH=626; if(name=="Bluetooth")targetH=408; if(name=="device"){targetH=84;targetW=390;}
  if(name=="saver"){BuildSaver();}
  else if(name=="idle"){Compact();
  }else if(name=="device"){body.Children.Add(AccessoryRow(connectedNotice));}else if(name=="alert"){
@@ -208,7 +208,7 @@ partial class Island:Window {
  }
  void MainPanel(){
  var top=Row();body.Children.Add(top);
- top.Children.Add(Click("Now",()=>Cycle(),56,"Switch media session",true));
+ var nowButton=Click("Now",()=>Cycle(),56,"Switch media session",true);nowLabel=(TextBlock)nowButton.Child;top.Children.Add(nowButton);
  top.Children.Add(Click("Agents",()=>Open("agents"),70));var alertsButton=Click("Alerts",()=>Open("alerts"),58);unread=(TextBlock)alertsButton.Child;top.Children.Add(alertsButton);
  top.Children.Add(Click("Equalizer",()=>Open("equalizer"),94));top.Children.Add(Click(approvalWindow!=IntPtr.Zero?"Review request":"Approvals",()=>Open("review"),130,"Review a pending request",approvalWindow!=IntPtr.Zero));top.Children.Add(Click("Player",()=>Open("player"),74));top.Children.Add(Click("Devices",()=>Open("Bluetooth"),76));top.Children.Add(Click(held?"Unpin":"Pin",()=>{held=!held;ShowPage("main");},60,"Keep expanded",held));
  top.Children.Add(Click("\uE713",()=>Open("settings"),36,"Settings"));
@@ -246,10 +246,10 @@ partial class Island:Window {
  void Option(string label,bool value,Action toggle){
  var r=Row();var t=T(label,14);t.Width=360;r.Children.Add(t);r.Children.Add(Click(value?"On":"Off",()=>{toggle();Refresh();},66,"",value));body.Children.Add(r);}
  void Utility(){
- var head=Row();body.Children.Add(head);head.Children.Add(Click("\uE72B",()=>{if(page=="Appearance"){Save();Open("Screen saver");return;}if(page=="Screen saver"){Save();Open("settings");return;}held=false;ShowPage("main");},36,"Back"));
+ var head=Row();body.Children.Add(head);head.Children.Add(Click("\uE72B",()=>{if(page=="Playlists"){Open("player");return;}if(page=="Appearance"){Save();Open("Screen saver");return;}if(page=="Screen saver"){Save();Open("settings");return;}held=false;ShowPage("main");},36,"Back"));
  var h=T("  "+char.ToUpper(page[0])+page.Substring(1),18,true);h.Width=350;head.Children.Add(h);head.Children.Add(Click("\uE711",Collapse));
  var p=new StackPanel{Width=426,Margin=new Thickness(0,10,0,0)};body.Children.Add(p);
- if(page=="Bluetooth"){BluetoothPanel(p);}else if(page=="Updates"){UpdatesPanel(p);}else if(page=="Appearance"){SkyOptions(p);}else if(page=="Screen saver"){SaverOptions(p);}else if(page=="review"){ReviewPanel(p);}else if(page=="equalizer"){Equalizer(p);
+ if(page=="Playlists"){PlaylistPanel(p);}else if(page=="Bluetooth"){BluetoothPanel(p);}else if(page=="Updates"){UpdatesPanel(p);}else if(page=="Appearance"){SkyOptions(p);}else if(page=="Screen saver"){SaverOptions(p);}else if(page=="review"){ReviewPanel(p);}else if(page=="equalizer"){Equalizer(p);
  }else if(page=="settings"){
  var themes=Row();p.Children.Add(themes);foreach(var theme in new[]{"Device","Dark","Light"})themes.Children.Add(Click(theme,()=>{s.Theme=theme;Refresh();},108,"",theme==s.Theme));
  themes.Children.Add(Click("Screen saver",()=>{Save();Open("Screen saver");},102,"Flip clock and inactivity timer",true));
@@ -316,30 +316,12 @@ partial class Island:Window {
  if(busy||locked)return;busy=true;
  try{
  if(manager==null)manager=await Read(GlobalSystemMediaTransportControlsSessionManager.RequestAsync());
- var previousSource=session==null?null:session.SourceAppUserModelId;
- var sessions=manager.GetSessions();session=sessions.FirstOrDefault(x=>x.SourceAppUserModelId==selected)??manager.GetCurrentSession();
- if(session!=null&&session.SourceAppUserModelId!=previousSource){lastMedia=DateTime.MinValue;title=by="";art=null;}
- if(session==null){allowShuffle=allowRepeat=false;media="No active session";title=by="";art=null;playing=false;elapsed=duration=0;return;}
- media=session.SourceAppUserModelId.Split('!')[0];var infoNow=session.GetPlaybackInfo();
- allowShuffle=infoNow.Controls.IsShuffleEnabled;allowRepeat=infoNow.Controls.IsRepeatEnabled;shuffle=infoNow.IsShuffleActive??false;repeat=infoNow.AutoRepeatMode??Windows.Media.MediaPlaybackAutoRepeatMode.None;
- playing=infoNow.PlaybackStatus==GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
- var line=session.GetTimelineProperties();duration=line.EndTime.TotalSeconds;elapsed=line.Position.TotalSeconds;
- if(playing)elapsed+=Clamp((DateTimeOffset.Now-line.LastUpdatedTime).TotalSeconds,0,36000);
- elapsed=Clamp(elapsed,0,Math.Max(0,duration));
- if((DateTime.Now-lastMedia).TotalSeconds>=2){
- lastMedia=DateTime.Now;var info=await Read(session.TryGetMediaPropertiesAsync());
- if(title!=FullTitle(info.Title)||by!=Clean(info.Artist)||art==null){
-  title=FullTitle(info.Title);by=Clean(info.Artist);art=null;
-  try{art=await Artwork(info.Thumbnail);}catch(Exception ex){Error("Album cover",ex);}
- }
- }
- }catch(Exception e){Error("Media",e);media="Unavailable";manager=null;session=null;playing=allowShuffle=allowRepeat=false;title=by="";elapsed=duration=0;art=null;}
+ ReadDeck();
+ }catch(Exception e){Error("Media",e);manager=null;deck.Clear();chosen=null;ApplyEntry(null);media="Unavailable";}
  finally{busy=false;Update();}
  }
- void Cycle(){try{if(manager==null)return;var list=manager.GetSessions().Select(x=>x.SourceAppUserModelId).ToList();if(list.Count==0)return;
- int i=session==null?-1:list.IndexOf(session.SourceAppUserModelId);selected=list[(i+1)%list.Count];lastMedia=DateTime.MinValue;title="";art=null;Poll();}catch(Exception e){Error("Sessions",e);}}
  async void Control(int n){try{if(session==null){Process.Start("spotify:");return;}
- if(!await Read(n==0?session.TryTogglePlayPauseAsync():n<0?session.TrySkipPreviousAsync():session.TrySkipNextAsync()))media="Control declined";lastMedia=DateTime.MinValue;Poll();}catch(Exception e){Error("Playback",e);}}
+ if(!await Read(n==0?session.TryTogglePlayPauseAsync():n<0?session.TrySkipPreviousAsync():session.TrySkipNextAsync()))DeckProblem("Control unavailable");if(visibleEntry!=null)visibleEntry.LastRead=DateTime.MinValue;Poll();}catch(Exception e){Error("Playback",e);}}
  async void Seek(double v){try{if(session!=null&&duration>0&&session.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled)await Read(session.TryChangePlaybackPositionAsync(TimeSpan.FromSeconds(duration*Clamp(v,0,1)).Ticks));}catch(Exception e){Error("Seek",e);}}
  static string Stamp(double n){return ((int)n/60)+":"+((int)n%60).ToString("00");}
  [DllImport("kernel32.dll")]static extern bool GetSystemTimes(out long idle,out long kernel,out long user);
@@ -347,7 +329,7 @@ partial class Island:Window {
  void Update(){
  if(page=="saver"){SyncSaver();return;}
  CompactStatus();
- if(page=="main")avatar.Visibility=AgentBusy?Visibility.Visible:Visibility.Collapsed;
+ if(page=="main"&&nowLabel!=null)nowLabel.Text=deck.Count>1?(deck.IndexOf(visibleEntry)+1)+" / "+deck.Count:"Now";if(page=="main")avatar.Visibility=AgentBusy?Visibility.Visible:Visibility.Collapsed;
  if(page=="agents")agentIcon.Visibility=AgentBusy?Visibility.Visible:Visibility.Collapsed;
  if(page=="agents")status.Text=s.Agents?(active.Count==0?"No matching agents running":String.Join("    ·    ",active)):"Detection off";
  if(page!="main"&&page!="player")return;
@@ -515,7 +497,7 @@ partial class Island:Window {
  }
  void MouseDownIsland(object sender,MouseButtonEventArgs e){
  if(page=="saver"){e.Handled=true;if(!editingClock)Wake();return;}
- if(page=="Screen saver"||page=="Appearance")return;
+ if(page=="Playlists"||page=="Screen saver"||page=="Appearance")return;
  if(e.Handled||e.OriginalSource is TextBox||page=="review"||page=="agents"||page=="diagnostics"||page=="Bluetooth"||page=="Updates"||page=="settings")return;
  var pt=Forms.Cursor.Position;startX=pt.X;startY=pt.Y;startW=s.Width;origLeft=Left;origTop=Top;
  double x=e.GetPosition(this).X;resize=page=="idle"&&!clockOnly&&(x<12||x>Width-12);drag=!resize;CaptureMouse();e.Handled=true;
@@ -625,20 +607,20 @@ partial class Island:Window {
  s.ClockWidth=36;s.ClockX=.5;s.ClockY=.88;held=false;result.Add("Clock editor bounds: True");
  CheckSky();result.Add("Sun, moon and weather intelligence: True");if(SkyChoice(0,true)!=1||SkyChoice(0,false)!=4||SkyChoice(3,true)!=2||SkyChoice(63,false)!=3||SkyChoice(73,true)!=5||SkyChoice(45,true)!=6)throw new Exception("Weather scene selection failed");
  result.Add("Live scenes: True   Color themes: "+tones.Length);
- lock(log)result.AddRange(log);
+ CheckDeck();TestLists();result.Add("Local playlists: True");result.Add("Multiple media sessions: True");lock(log)result.AddRange(log);
  File.WriteAllLines("checks.txt",result);
  recent.Clear();message="";source="Windows";title="";by="";art=null;session=null;duration=elapsed=0;playing=false;active.Clear();agentLine="";jobs.Clear();jobs.Add(sample);approvalWindow=IntPtr.Zero;until=DateTime.MinValue;frameNumber=9;
  }catch(Exception ex){File.WriteAllText("failure.txt",ex.ToString());Environment.Exit(1);}
- SampleDevices();try{foreach(var name in new[]{"idle","main","Bluetooth","device","Updates","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal","Dawn","Sunset","Wind","Midnight","Layout"}){
+ SampleDevices();try{foreach(var name in new[]{"idle","main","Bluetooth","device","Updates","review","agents","equalizer","settings","diagnostics","alerts","alert","duet","song","player","Playlists","saver","Screen saver","Appearance","clock","silent","Stars","Rain","Sunny","Snow","Clouds","Mist","Normal","Dawn","Sunset","Wind","Midnight","Layout"}){
  bool sceneTest=Array.IndexOf(scenes,name)>0;
  if(sceneTest){s.View=name=="Dawn"||name=="Stars"?1:name=="Sunset"||name=="Rain"?2:name=="Wind"||name=="Midnight"?3:0;s.Scene=Array.IndexOf(scenes,name);playing=true;title=FullTitle("Velvet Horizon — Juniper Lane · Extended studio version   "+new string('a',105)+" · End");s.Speed=100;s.Strength=80;}
- if(name=="clock"){playing=false;approvalWindow=IntPtr.Zero;jobs.Clear();until=DateTime.MinValue;}
+ if(name=="Playlists"){library=new List<SongList>{new SongList{Name="Favorites"}};currentList=library[0];candidate=new SavedSong{Title="Velvet Horizon",Artist="Juniper Lane",Source="Spotify"};currentList.Add(candidate);playlistMessage="Added to Favorites";}if(name=="clock"){playing=false;approvalWindow=IntPtr.Zero;jobs.Clear();until=DateTime.MinValue;}
  if(name=="review")approvalWindow=pending==null?IntPtr.Zero:pending.Window;if(name=="duet"||name=="song"||name=="player"){approvalWindow=IntPtr.Zero;title="Velvet Horizon";by="Juniper Lane";media="Spotify";playing=true;level=.95;phase=4.2;elapsed=158;duration=232;allowShuffle=allowRepeat=true;if(name!="duet")jobs.Clear();}
  if(name=="duet"||name=="song"){
   using(var icon=System.Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath))
    art=System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
  }
- if(name=="Layout"){editingClock=true;s.Scene=8;s.View=1;s.ClockX=.05;s.ClockY=.94;s.ClockWidth=29;}
+ if(name=="player")SampleDeck();if(name=="Layout"){editingClock=true;s.Scene=8;s.View=1;s.ClockX=.05;s.ClockY=.94;s.ClockWidth=29;}
  ShowPage(sceneTest||name=="Layout"||name=="silent"?"saver":name=="duet"||name=="song"||name=="clock"?"idle":name);Animate();Width=targetW;Height=targetH;shell.Measure(new Size(Width,Height));shell.Arrange(new Rect(0,0,Width,Height));shell.UpdateLayout();
  if(sceneTest&&(!awaySong.Text.EndsWith("End")||!awaySong.RenderTransform.HasAnimatedProperties))throw new Exception("Long title animation failed");
  if(page=="saver"&&(awayMedia.Visibility==Visibility.Visible)!=playing)throw new Exception("Idle player visibility failed");

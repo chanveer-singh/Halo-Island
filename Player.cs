@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -126,10 +126,12 @@ partial class Island {
  void Player(){
   var bar=Row();body.Children.Add(bar);
   bar.Children.Add(Click("\uE72B",()=>Open("main"),34,"Back to island"));
-  var heading=T("NOW PLAYING",11,true,dim);heading.Width=214;heading.TextAlignment=TextAlignment.Center;bar.Children.Add(heading);
+  deckLeft=Click("\uE76B",()=>Step(-1),36,"Previous player");bar.Children.Add(deckLeft);
+  deckHeading=T("NOW PLAYING",11,true,dim);deckHeading.Width=142;deckHeading.TextAlignment=TextAlignment.Center;bar.Children.Add(deckHeading);
+  deckRight=Click("\uE76C",Cycle,36,"Next player");bar.Children.Add(deckRight);
   bar.Children.Add(Click("\uE711",Collapse,34,"Close"));
   var card=new Grid{Width=282,Height=254,Margin=new Thickness(0,8,0,10),Background=new LinearGradientBrush(C("#41444B"),C("#202129"),90)};
-  card.Clip=new RectangleGeometry(new Rect(0,0,282,254),28,28);body.Children.Add(card);
+  card.Clip=new RectangleGeometry(new Rect(0,0,282,254),28,28);var viewport=new Grid{Width=282,ClipToBounds=true};viewport.Children.Add(card);body.Children.Add(viewport);WireDeck(card);
   var note=new System.Windows.Shapes.Path{Stroke=Brushes.White,StrokeThickness=8,StrokeLineJoin=PenLineJoin.Round,StrokeEndLineCap=PenLineCap.Round,Data=Geometry.Parse("M 32,63 A 14,13 0 1 1 31.99,62.9 M 32,63 V 6 Q 61,7 61,33"),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,44)};
   card.Children.Add(note);
   cover=new Image{Stretch=Stretch.UniformToFill,Width=282,Height=254};card.Children.Add(cover);
@@ -139,7 +141,7 @@ partial class Island {
   track=T("",16,true,Brushes.White);artist=T("",12,false,B("#E3E8F2"));track.TextAlignment=artist.TextAlignment=TextAlignment.Center;
   labels.Children.Add(TitleLane(track,true));labels.Children.Add(artist);card.Children.Add(labels);
   var mode=Row();body.Children.Add(mode);
-  mode.Children.Add(Click("\uE767",Cycle,30,"Switch media source"));playerSource=T("",12,true,dim);playerSource.Width=204;mode.Children.Add(playerSource);
+  mode.Children.Add(Click("\uE767",Cycle,30,"Switch media source"));playerSource=T("",12,true,dim);playerSource.Width=160;mode.Children.Add(playerSource);var addSong=Click("+",OpenLists,40,"Add song to a local playlist",true);((TextBlock)addSong.Child).FontSize=20;mode.Children.Add(addSong);Gap(mode,4);
   mode.Children.Add(Click("EQ",()=>Open("equalizer"),48,"Equalizer",true));
   wave=new Wave{Height=38,Width=282,On=accent,Off=dim,Cursor=Cursors.Hand,Level=level,Phase=phase};body.Children.Add(wave);
   wave.MouseLeftButtonDown+=(o,e)=>{e.Handled=true;Seek((e.GetPosition(wave).X-7)/268);};
@@ -149,11 +151,11 @@ partial class Island {
   keys.Children.Add(Round("\uE892",()=>Control(-1),48,"Previous"));Gap(keys,10);
   var pb=Round("\uE768",()=>Control(0),58,"Play or pause",true);keys.Children.Add(pb);play=(TextBlock)pb.Child;Gap(keys,10);
   keys.Children.Add(Round("\uE893",()=>Control(1),48,"Next"));Gap(keys,11);
-  repeatButton=Round("\uE8EE",()=>Mode(false),36,"Repeat");keys.Children.Add(repeatButton);
+  repeatButton=Round("\uE8EE",()=>Mode(false),36,"Repeat");keys.Children.Add(repeatButton);BuildDeckList();
  }
  void SyncPlayer(){
   time.Text=Stamp(elapsed);ending.Text=duration>0?Stamp(duration):"—";
-  playerSource.Text=SourceTitle();track.ToolTip=title;artist.ToolTip=by;
+  playerSource.Text=SourceTitle();SyncDeck();track.ToolTip=title;artist.ToolTip=by;
   shuffleButton.IsEnabled=allowShuffle;repeatButton.IsEnabled=allowRepeat;
   shuffleButton.Opacity=allowShuffle?1:.35;repeatButton.Opacity=allowRepeat?1:.35;
   ((TextBlock)shuffleButton.Child).Foreground=shuffle?accent:fg;

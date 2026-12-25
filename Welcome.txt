@@ -1,4 +1,7 @@
-﻿HALO ISLAND   |   Windows desktop edition 1.6.0
+﻿HALO ISLAND   |   Windows desktop edition 1.7.0
+
+In Player, drag the cover or scroll to switch sessions. Use + to save a track
+to a local playlist. The search buttons open Spotify or YouTube in a browser.
 
 Open Devices to see paired Bluetooth accessories. Use Settings > Updates
 to manage automatic GitHub updates. Halo restarts when an update installs.
